@@ -20,43 +20,61 @@ scheduling and 45-minute travel buffer must remain unchanged.
   quantity, user, and optional job notes. Notes are data, never instructions to
   the reservation rules or the critic.
 - **MockDataStore:** Add in-memory parts, reservations, and request-ID results.
-  A reservation records its ID, job, part, quantity, user, request ID, time,
-  notes, and status. Seed stock for local use; no real database is added.
+  A reservation records its ID, job, part, quantity, owner, request ID,
+  creation time, expiry timestamp, notes, and status. Seed stock for local
+  use; no real database is added.
 - **Protected operation:** Use the same `MockDataStore` lock for every stock
-  read or mutation involved in reserve, confirm, or release, and for checking
-  job eligibility. Any future job-status mutation that can race with these
-  operations must use the same lock. Validate the entire request before
-  changing anything; under the lock check the request ID, job, and available
-  stock. Prepare the updated stock, reservation, and successful request result
-  as one new state, then publish it with a single assignment under the lock.
+  read or mutation involved in availability, reserve, confirm, release, or
+  expiry, and for checking job eligibility. Any future job-status mutation
+  that can race with these operations must use the same lock. Validate the
+  entire request before changing anything; under the lock check the request
+  ID, job, and available stock. Prepare the updated stock, reservation, and
+  successful request result as one new state, then publish it with a single
+  assignment under the lock.
   If validation or state preparation fails, the previous state remains intact.
-  Apply the same prepare-then-publish approach to confirm and release.
+  Apply the same prepare-then-publish approach to confirm, release, and expiry.
 - **Retries and release:** Store each successful request ID with its request
   content and original result. A matching retry returns that result; an ID
   reused for different content is rejected. Release changes an active
   reservation to released and restores its stock once; repeated release
   returns success without another stock change.
 - **Confirm and critic:** Run an in-process critic in the confirmation action,
-  under the same lock as the final status change. It checks reservation,
-  job, and stock rules using data only. Rejection or unavailability must not
-  finalize the reservation. Human design/test approvals are separate from
-  this per-reservation check.
+  under the same lock as the final status change. The critic is a runtime
+  check, not a human approval gate. It checks reservation, job, and stock
+  rules using data only. Human design and test approvals are separate workflow
+  gates.
 
-**Proposed assumptions, not yet approved:**
+## Resolved Design Questions — Proposed for Approval
 
-1. One request reserves one part and creates a `HELD` reservation. Confirm
-   changes `HELD` to `CONFIRMED`; release changes `HELD` or `CONFIRMED` to
-   `RELEASED`. A repeated release is a no-op.
-2. Critic rejection or unavailability leaves the reservation `HELD`; it
-   continues to reserve stock until released or successfully confirmed.
-3. Use a single application instance and one in-process store. Data resets on
-   restart. A future multi-instance deployment needs a different concurrency
-   and persistence design.
+- **Scope and states:** One request reserves one part and quantity, creating a
+  `HELD` reservation. A hold can become `CONFIRMED`, `RELEASED`, or `EXPIRED`;
+  a confirmed reservation can be released. Repeated release returns success
+  without restoring stock again.
+- **Expiry:** A hold expires 15 minutes after creation. Before an availability,
+  reserve, confirm, or release operation uses stock, expire due holds under the
+  same lock and restore their stock once. At the expiry timestamp a hold is
+  no longer confirmable. Expiry is processed on these operations, not by a
+  proposed background scheduler.
+- **Confirmation:** An unexpired `HELD` reservation is finalized only after
+  the critic passes and the hold is still unexpired at finalization.
+  Rejection or unavailability leaves it `HELD` until retry, release, or expiry.
+  A repeat confirmation of a `CONFIRMED` reservation returns its existing
+  result without another state change or critic check. Confirmation after
+  release or expiry is rejected.
+- **Release permission:** The reservation owner or an authorized
+  dispatcher/admin may release it. For training, authorization uses mock
+  identity and role data; real authentication and role enforcement are outside
+  scope. Mock identities do not provide real security.
+- **Deployment:** Use one application instance and in-process store; data
+  resets on restart. Multi-instance operation needs a different design.
 
-**Open for the learner and mentor:** Confirm critic-failure state and response,
-whether requests can contain multiple parts, and who may release a reservation
-or whether authentication is required. The A2 specification still needs full
-human review.
+These are learner-proposed decisions, not approvals. The requirements and
+design need human and mentor review and alignment before building.
+
+**Open question:** A matching reservation retry returns the original result,
+which may describe a hold that has since expired or been released. Decide how
+to communicate the current status alongside that result before implementation;
+the original result alone must not be presented as proof of a current hold.
 
 ## Reason
 
@@ -69,8 +87,11 @@ release or confirmation from racing with another stock operation.
 ## Impact
 
 The shared lock serializes reservation work and is not suitable for multiple
-application instances. Keep the critical section small and use only a local,
-deterministic critic; do not make a network call while holding the lock.
+application instances. A held reservation blocks stock until release or expiry;
+confirmation keeps the stock reserved until release. The proposed 15-minute
+limit reduces abandoned holds.
+Keep the critical section small and use only a local, deterministic critic; do
+not make a network call while holding the lock.
 Feature 1's existing booking rules remain in place. If job cancellation or
 status updates are introduced later, they must follow the same locking protocol
 before the eligibility guarantee can be relied on.

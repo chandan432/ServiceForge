@@ -14,7 +14,9 @@ an existing automated agent.
 
 **Order:** Requirements -> Design -> human design approval -> Build -> Test ->
 human test-results approval -> delivery. Human approvals are separate from the
-reservation critic, which checks every confirmation in the running feature.
+runtime reservation critic, which checks a held reservation before it is
+first confirmed. Repeating an already successful confirmation returns the
+existing result without running the critic again.
 
 If requirements or a business rule are unclear, the responsible agent stops
 and asks the human; the human resolves it with the mentor when needed. If
@@ -22,12 +24,13 @@ tests fail, the Test agent reports the failing criteria to Build, which fixes
 the implementation and returns it for retesting. Missing approval, unresolved
 scope, or a failed check stops the handoff rather than silently proceeding.
 
-## Journal — learner review needed
+## Journal
 
-In this workflow the engineer directs small agent tasks and reviews their
-outputs rather than relying only on writing code. The learner selected
-all-or-nothing reservation and no backorder after reviewing the A2 choices.
-The AI assistant proposed the shared-lock design, which still needs human
-approval. The learner should add in their own words why they accepted or
-rejected an AI suggestion and clarify the open critic and release questions
-before submitting this journal.
+In A3 I focused on directing and reviewing the work instead of writing code.
+I accepted the shared-lock approach because it protects stock checks and
+changes in this single-instance training application. The retry response after
+expiry or release still needs clarification, and the proposed design needs
+human and mentor approval. The runtime critic checks a reservation before
+finalization; human approvals govern the development workflow.
+
+See the [full learner journal](learner-journal.md).

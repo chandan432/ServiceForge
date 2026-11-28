@@ -39,9 +39,16 @@
 
 ## Open questions for review
 
+- The learner's proposed A3 answers to the first three questions, plus hold
+  expiry and repeated confirmation, are recorded in the
+  [architecture decision](../feature-2-planning/architecture-adr.md). They
+  still require human and mentor approval and alignment with this spec before
+  implementation.
 - What is the exact reservation state and response after critic rejection or unavailability?
 - Are multiple different parts submitted in one request, and if so is the whole request atomic?
 - Who may release a reservation, and are authentication or authorization required?
+- How should a retry communicate current status when its original reservation
+  has since been released or expired?
 - Confirm the course submission path with the mentor: the repository convention uses one numbered spec under `pipeline/features/`.
 
 ## Artifacts this feature touches
