@@ -26,7 +26,7 @@ public class MockDataStore {
     private final AtomicLong jobIdSequence = new AtomicLong(1);
 
     @PostConstruct
-    public void seed() {
+    public synchronized void seed() {
         technicians.add(new Technician(1L, "Jordan Reyes", "North"));
         technicians.add(new Technician(2L, "Priya Nair", "South"));
         technicians.add(new Technician(3L, "Sam Okafor", "East"));
@@ -53,17 +53,17 @@ public class MockDataStore {
         return technicians.stream().filter(t -> t.getId().equals(id)).findFirst();
     }
 
-    public List<Job> getJobsForTechnician(Long technicianId) {
+    public synchronized List<Job> getJobsForTechnician(Long technicianId) {
         return jobs.stream()
                 .filter(j -> j.getTechnicianId().equals(technicianId))
                 .collect(Collectors.toList());
     }
 
-    public List<Job> getAllJobs() {
-        return Collections.unmodifiableList(jobs);
+    public synchronized List<Job> getAllJobs() {
+        return List.copyOf(jobs);
     }
 
-    public Job save(Job job) {
+    public synchronized Job save(Job job) {
         jobs.add(job);
         return job;
     }

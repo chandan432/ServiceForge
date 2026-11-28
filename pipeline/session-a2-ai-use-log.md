@@ -16,6 +16,13 @@
 - The assistant changed the status to a draft awaiting human review and annotated that intervention, then added labeled AI-review notes for the Feature 1 dependency, partial stock, zero stock, and duplicate requests. Unconfirmed business behavior remains marked for human review; no human review is claimed.
 - The assistant updated `.claude/agents/ba-agent.md` with review-ready drafting guidance.
 
+## A2 follow-up before A3
+
+- The learner selected all-or-nothing handling for insufficient stock, no backorder, request-ID-based retries, and inclusion of release and critic-checked confirmation.
+- The assistant updated the Feature 2 draft and labeled these selections separately from AI review. Full human review and remaining open questions are not claimed as completed.
+- The assistant added booking time-range validation, synchronized the in-memory conflict check and save, and added focused regression tests. These are follow-up changes, not part of the learner's original manual fix.
+- **Follow-up validation:** the complete backend Maven suite passed with 10 tests. Against an isolated backend, the assistant also checked overlap, buffer and boundary cases, another technician, invalid time ranges, and 16 concurrent requests; exactly one concurrent booking was created. Feature 2 remains a requirements draft, not an implemented feature.
+
 ## Path convention note
 
 The presentation names `pipeline/feature2/requirements.md`, while this repository requires one numbered feature spec under `pipeline/features/`. The spec is kept at the repository's canonical path to avoid maintaining duplicate requirements. Confirm the submission path with the instructor.

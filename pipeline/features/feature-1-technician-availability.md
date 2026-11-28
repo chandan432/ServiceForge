@@ -19,6 +19,8 @@
 
 The shipped implementation compared exact start times and missed overlapping intervals. Session A2 corrected the check to compare each job's reserved interval, including the 45-minute travel buffer, and added regression tests. The standing requirement is documented in `pipeline/rules/no-overlap-booking.md`.
 
+The A2 follow-up rejects invalid time ranges and makes the check-and-save operation atomic within the in-memory application instance.
+
 ## Artifacts this feature touches
 
 - `backend/.../service/TechnicianAvailabilityService.java`

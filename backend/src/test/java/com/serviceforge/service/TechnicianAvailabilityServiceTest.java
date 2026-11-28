@@ -6,9 +6,17 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Unit tests for technician booking and availability conflicts. */
 class TechnicianAvailabilityServiceTest {
@@ -83,5 +91,58 @@ class TechnicianAvailabilityServiceTest {
         LocalDateTime end = start.plusHours(1);
 
         assertThrows(IllegalArgumentException.class, () -> service.bookJob(999L, "Nobody", start, end));
+    }
+
+    @Test
+    void rejectsZeroLengthAndBackwardsBookingsWithoutSaving() {
+        LocalDateTime start = LocalDateTime.now().plusDays(2);
+        int originalCount = dataStore.getAllJobs().size();
+
+        assertThrows(InvalidBookingException.class, () -> service.bookJob(1L, "Zero length", start, start));
+        assertThrows(InvalidBookingException.class, () -> service.bookJob(1L, "Backwards", start, start.minusHours(1)));
+        assertEquals(originalCount, dataStore.getAllJobs().size());
+    }
+
+    @Test
+    void competingBookingsForTheSameTechnicianCreateOnlyOneJob() throws Exception {
+        int attempts = 16;
+        ExecutorService executor = Executors.newFixedThreadPool(attempts);
+        CountDownLatch ready = new CountDownLatch(attempts);
+        CountDownLatch start = new CountDownLatch(1);
+        LocalDateTime slot = LocalDateTime.now().plusDays(2);
+        int originalCount = dataStore.getAllJobs().size();
+        TechnicianAvailabilityService anotherService = new TechnicianAvailabilityService(dataStore);
+        List<Future<Boolean>> results = new ArrayList<>();
+
+        try {
+            for (int i = 0; i < attempts; i++) {
+                TechnicianAvailabilityService caller = i % 2 == 0 ? service : anotherService;
+                results.add(executor.submit(() -> {
+                    ready.countDown();
+                    if (!start.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Timed out waiting to start booking");
+                    }
+                    try {
+                        caller.bookJob(1L, "Concurrent customer", slot, slot.plusHours(1));
+                        return true;
+                    } catch (IllegalStateException conflict) {
+                        return false;
+                    }
+                }));
+            }
+            assertTrue(ready.await(5, TimeUnit.SECONDS));
+            start.countDown();
+            int successful = 0;
+            for (Future<Boolean> result : results) {
+                if (result.get(10, TimeUnit.SECONDS)) {
+                    successful++;
+                }
+            }
+            assertEquals(1, successful);
+            assertEquals(originalCount + 1, dataStore.getAllJobs().size());
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+        }
     }
 }

@@ -17,3 +17,5 @@ Decisions made while building Feature 1 that later features may need to retrieve
 **Resolution:** Session A2 changed conflict detection to compare half-open reserved intervals, extending each job's end by the 45-minute travel buffer. A booking is rejected when those reserved intervals intersect. The exact buffer boundary is available for the next job, and the same technician restriction remains in force.
 
 **Standing requirement:** follow `pipeline/rules/no-overlap-booking.md` and retain regression tests for interval overlap and the travel-buffer boundary.
+
+**Follow-up:** booking rejects an end time that is not after its start time. The conflict check and save use the same in-memory store lock, preventing simultaneous bookings from both passing the check. This guarantee applies to one running application instance, not a distributed deployment.

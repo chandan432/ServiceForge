@@ -46,27 +46,33 @@ public class TechnicianAvailabilityService {
         return dataStore.getJobsForTechnician(technicianId);
     }
 
-        /** Books a new job if its time slot and travel buffer do not conflict with existing jobs. */
+    /** Books a new job if its time slot and travel buffer do not conflict with existing jobs. */
     public Job bookJob(Long technicianId, String customerName, LocalDateTime startTime, LocalDateTime endTime) {
         Technician technician = dataStore.findTechnician(technicianId)
                 .orElseThrow(() -> new IllegalArgumentException("No technician with id " + technicianId));
 
-        List<Job> existingJobs = dataStore.getJobsForTechnician(technicianId);
-
-        LocalDateTime reservedEndTime = endTime.plusMinutes(TRAVEL_BUFFER_MINUTES);
-        boolean hasConflict = existingJobs.stream().anyMatch(existing -> {
-            LocalDateTime existingReservedEndTime = existing.getEndTime().plusMinutes(TRAVEL_BUFFER_MINUTES);
-            return startTime.isBefore(existingReservedEndTime)
-                && existing.getStartTime().isBefore(reservedEndTime);
-        });
-
-        if (hasConflict) {
-            throw new IllegalStateException(
-                "Technician " + technician.getName()
-                    + " has a conflicting job or travel buffer around " + startTime);
+        if (!endTime.isAfter(startTime)) {
+            throw new InvalidBookingException("End time must be after start time");
         }
 
-        Job job = new Job(dataStore.nextJobId(), technicianId, customerName, startTime, endTime, JobStatus.SCHEDULED);
-        return dataStore.save(job);
+        synchronized (dataStore) {
+            List<Job> existingJobs = dataStore.getJobsForTechnician(technicianId);
+
+            LocalDateTime reservedEndTime = endTime.plusMinutes(TRAVEL_BUFFER_MINUTES);
+            boolean hasConflict = existingJobs.stream().anyMatch(existing -> {
+                LocalDateTime existingReservedEndTime = existing.getEndTime().plusMinutes(TRAVEL_BUFFER_MINUTES);
+                return startTime.isBefore(existingReservedEndTime)
+                    && existing.getStartTime().isBefore(reservedEndTime);
+            });
+
+            if (hasConflict) {
+                throw new IllegalStateException(
+                    "Technician " + technician.getName()
+                        + " has a conflicting job or travel buffer around " + startTime);
+            }
+
+            Job job = new Job(dataStore.nextJobId(), technicianId, customerName, startTime, endTime, JobStatus.SCHEDULED);
+            return dataStore.save(job);
+        }
     }
 }
