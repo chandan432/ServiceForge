@@ -76,5 +76,8 @@ those contract differences rather than silently removing either behavior.
 - `frontend/src/app/parts-reservation/parts-reservation.component.css`
 - `frontend/src/app/app.module.ts`
 - `frontend/src/app/app.component.html`
+- `backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java`
+- `backend/src/test/java/com/serviceforge/controller/Feature2RestDefinitionOfDoneTest.java`
+- `frontend/test/feature-2-screen.test.cjs`
 - `pipeline/decisions/feature-2-decisions.md`
 - `pipeline/features/feature-2-parts-reservation.md` (this artifact list)
