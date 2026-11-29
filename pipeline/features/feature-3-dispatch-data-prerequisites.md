@@ -19,5 +19,6 @@
 - `backend/src/main/java/com/serviceforge/controller/JobController.java`
 - `frontend/src/app/models/technician.model.ts`
 - `frontend/src/app/models/job.model.ts`
+- `backend/src/test/java/com/serviceforge/controller/Feature3DispatchDefinitionOfDoneTest.java`
 - `pipeline/decisions/feature-3-decisions.md`
 - `pipeline/features/feature-3-dispatch-data-prerequisites.md`
