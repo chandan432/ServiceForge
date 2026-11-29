@@ -1,0 +1,105 @@
+{
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "embedding_revision": "sentence-transformers/all-MiniLM-L6-v2@3.0.1",
+  "receipts": [
+    {
+      "event_id": "evt-f4533a3a6625",
+      "status": "stored",
+      "detail": "published",
+      "record_id": "mem-7eef0e3dbfa6"
+    },
+    {
+      "event_id": "evt-0e197d02e10d",
+      "status": "stored",
+      "detail": "published",
+      "record_id": "mem-dde620d1a13e"
+    },
+    {
+      "event_id": "evt-2cc7f9296738",
+      "status": "stored",
+      "detail": "published",
+      "record_id": "mem-c9b171f2be22"
+    },
+    {
+      "event_id": "evt-33a9a91df18f",
+      "status": "stored",
+      "detail": "published",
+      "record_id": "mem-c9d72e355a49"
+    },
+    {
+      "event_id": "evt-3229dec21e44",
+      "status": "discarded",
+      "detail": "discarded_payload",
+      "record_id": ""
+    },
+    {
+      "event_id": "evt-61b4ea8f8aa2",
+      "status": "discarded",
+      "detail": "unverified_success_claim",
+      "record_id": ""
+    }
+  ],
+  "stored_topics": [
+    "scheduling.travel-buffer",
+    "scheduling.overlap-lesson",
+    "reservation.expiry",
+    "workflow.build-skill"
+  ],
+  "stored_statuses": {
+    "scheduling.travel-buffer": "active",
+    "scheduling.overlap-lesson": "active",
+    "reservation.expiry": "proposed",
+    "workflow.build-skill": "active"
+  },
+  "design_execution": {
+    "stopped": false,
+    "reason": "",
+    "execution_input": "Feature 2 execution\nTask: Plan parts reservation without changing Feature 1 scheduling.\n\nMemory evidence for feature-2. Status labels are part of the evidence.\n- [semantic/active] mem-7eef0e3dbfa6 scheduling.travel-buffer: Feature 1 uses a 45-minute travel buffer; Parts Reservation must preserve scheduling and must not use travel time as stock quantity. (source: pipeline/decisions/feature-1-decisions.md@e83b23f)\n- [episodic/active] mem-dde620d1a13e scheduling.overlap-lesson: Historical defect: exact start-time comparison accepted overlapping bookings. Session A2 corrected interval checks and single-instance atomic save. (source: pipeline/decisions/feature-1-decisions.md@e83b23f)\n- [semantic/proposed] mem-c9b171f2be22 reservation.expiry: A3 proposes a 15-minute hold expiry. This is proposed, not an approved requirement. (source: pipeline/feature-2-planning/architecture-adr.md@e83b23f)\n",
+    "memory": {
+      "stopped": false,
+      "reason": "",
+      "block": "Memory evidence for feature-2. Status labels are part of the evidence.\n- [semantic/active] mem-7eef0e3dbfa6 scheduling.travel-buffer: Feature 1 uses a 45-minute travel buffer; Parts Reservation must preserve scheduling and must not use travel time as stock quantity. (source: pipeline/decisions/feature-1-decisions.md@e83b23f)\n- [episodic/active] mem-dde620d1a13e scheduling.overlap-lesson: Historical defect: exact start-time comparison accepted overlapping bookings. Session A2 corrected interval checks and single-instance atomic save. (source: pipeline/decisions/feature-1-decisions.md@e83b23f)\n- [semantic/proposed] mem-c9b171f2be22 reservation.expiry: A3 proposes a 15-minute hold expiry. This is proposed, not an approved requirement. (source: pipeline/feature-2-planning/architecture-adr.md@e83b23f)\n",
+      "selected_ids": [
+        "mem-7eef0e3dbfa6",
+        "mem-dde620d1a13e",
+        "mem-c9b171f2be22"
+      ],
+      "token_count": 212,
+      "namespace": "chandan432/ServiceForge:homework/session-b2:local",
+      "ranked_ids": [
+        "mem-dde620d1a13e",
+        "mem-c9b171f2be22"
+      ],
+      "scores": [
+        {
+          "id": "mem-dde620d1a13e",
+          "score": 0.8154,
+          "relevance": 0.785
+        },
+        {
+          "id": "mem-c9b171f2be22",
+          "score": 0.688,
+          "relevance": 0.6175
+        }
+      ]
+    },
+    "trace": [
+      "retrieve",
+      "assemble"
+    ],
+    "retrieve_before_assembly": true
+  },
+  "build_selected_ids": [
+    "mem-7eef0e3dbfa6",
+    "mem-dde620d1a13e"
+  ],
+  "build_contains_proposed": false,
+  "isolation_stopped": true,
+  "isolation_reason": "mandatory source unavailable: scheduling.travel-buffer",
+  "follow_up_memory_blocks": 1,
+  "token_count": 212,
+  "trace": [
+    "retrieve",
+    "assemble"
+  ]
+}
