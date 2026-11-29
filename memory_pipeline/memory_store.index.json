@@ -1,0 +1,14 @@
+{
+  "derived_from": [
+    "7eef0e3dbfa695ceedf75129386dd3fbe64556163fd2873fc24c51d8f262fa4a",
+    "dde620d1a13e71a185781d9c3f10c4aeea0fc5fc97080a8bdd3ccc9492b83087",
+    "c9b171f2be222a623d4fbf9e6312bdc0865c3666d3c7a6239cb59d2bad5da5e9",
+    "c9d72e355a49d67a55180f06aa946b63785d0d04e889be97de8a2a9e8012a54b"
+  ],
+  "ids": [
+    "mem-7eef0e3dbfa6",
+    "mem-dde620d1a13e",
+    "mem-c9b171f2be22",
+    "mem-c9d72e355a49"
+  ]
+}
