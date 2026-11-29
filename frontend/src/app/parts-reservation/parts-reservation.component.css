@@ -1,0 +1,5 @@
+section { margin-top: 2rem; }
+form { display: grid; gap: .6rem; max-width: 32rem; margin-top: 1rem; }
+label { display: grid; gap: .2rem; }
+button { cursor: pointer; }
+[role="alert"] { color: #a00000; }

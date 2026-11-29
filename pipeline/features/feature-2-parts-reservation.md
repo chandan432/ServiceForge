@@ -59,4 +59,22 @@ those contract differences rather than silently removing either behavior.
 
 ## Artifacts this feature touches
 
-Pending the A3 design and later developer and tester steps. No Feature 2 application code has been implemented in this task.
+- `backend/src/main/java/com/serviceforge/data/MockDataStore.java`
+- `backend/src/main/java/com/serviceforge/model/Part.java`
+- `backend/src/main/java/com/serviceforge/model/Reservation.java`
+- `backend/src/main/java/com/serviceforge/model/ReservationStatus.java`
+- `backend/src/main/java/com/serviceforge/dto/ReservePartRequest.java`
+- `backend/src/main/java/com/serviceforge/dto/ReservationResult.java`
+- `backend/src/main/java/com/serviceforge/service/ReservationService.java`
+- `backend/src/main/java/com/serviceforge/service/ReservationCritic.java`
+- `backend/src/main/java/com/serviceforge/service/ReservationException.java`
+- `backend/src/main/java/com/serviceforge/controller/ReservationController.java`
+- `frontend/src/app/models/reservation.model.ts`
+- `frontend/src/app/services/reservation.service.ts`
+- `frontend/src/app/parts-reservation/parts-reservation.component.ts`
+- `frontend/src/app/parts-reservation/parts-reservation.component.html`
+- `frontend/src/app/parts-reservation/parts-reservation.component.css`
+- `frontend/src/app/app.module.ts`
+- `frontend/src/app/app.component.html`
+- `pipeline/decisions/feature-2-decisions.md`
+- `pipeline/features/feature-2-parts-reservation.md` (this artifact list)

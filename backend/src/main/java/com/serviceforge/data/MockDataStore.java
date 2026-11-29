@@ -3,6 +3,9 @@ package com.serviceforge.data;
 import com.serviceforge.model.Job;
 import com.serviceforge.model.JobStatus;
 import com.serviceforge.model.Technician;
+import com.serviceforge.model.Part;
+import com.serviceforge.model.Reservation;
+import com.serviceforge.dto.ReservePartRequest;
 import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Component;
 
@@ -11,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -24,9 +28,33 @@ public class MockDataStore {
     private final List<Technician> technicians = new ArrayList<>();
     private final List<Job> jobs = new ArrayList<>();
     private final AtomicLong jobIdSequence = new AtomicLong(1);
+    public record RequestResult(ReservePartRequest request, Reservation original) {}
+    public record InventoryState(Map<String, Part> parts, Map<String, Reservation> reservations,
+                                 Map<String, RequestResult> requests) {
+        public InventoryState {
+            parts = Map.copyOf(parts);
+            reservations = Map.copyOf(reservations);
+            requests = Map.copyOf(requests);
+        }
+    }
+
+    // Access and replacement are performed only while synchronized on this store.
+    private InventoryState inventory = new InventoryState(Map.of(), Map.of(), Map.of());
+
+    public synchronized InventoryState inventory() {
+        return inventory;
+    }
+
+    public synchronized void publishInventory(InventoryState state) {
+        inventory = state;
+    }
 
     @PostConstruct
     public synchronized void seed() {
+        inventory = new InventoryState(Map.of(
+                "FILTER-01", new Part("FILTER-01", "Air filter", 10),
+                "BELT-01", new Part("BELT-01", "Drive belt", 5),
+                "VALVE-01", new Part("VALVE-01", "Valve", 0)), Map.of(), Map.of());
         technicians.add(new Technician(1L, "Jordan Reyes", "North"));
         technicians.add(new Technician(2L, "Priya Nair", "South"));
         technicians.add(new Technician(3L, "Sam Okafor", "East"));
