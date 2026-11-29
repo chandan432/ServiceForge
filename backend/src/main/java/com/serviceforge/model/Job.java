@@ -10,15 +10,22 @@ public class Job {
     private final LocalDateTime startTime;
     private final LocalDateTime endTime;
     private JobStatus status;
+    private final String requiredSkill;
 
     public Job(Long id, Long technicianId, String customerName,
                LocalDateTime startTime, LocalDateTime endTime, JobStatus status) {
+        this(id, technicianId, customerName, startTime, endTime, status, null);
+    }
+
+    public Job(Long id, Long technicianId, String customerName,
+               LocalDateTime startTime, LocalDateTime endTime, JobStatus status, String requiredSkill) {
         this.id = id;
         this.technicianId = technicianId;
         this.customerName = customerName;
         this.startTime = startTime;
         this.endTime = endTime;
         this.status = status;
+        this.requiredSkill = requiredSkill;
     }
 
     public Long getId() {
@@ -47,5 +54,9 @@ public class Job {
 
     public void setStatus(JobStatus status) {
         this.status = status;
+    }
+
+    public String getRequiredSkill() {
+        return requiredSkill;
     }
 }

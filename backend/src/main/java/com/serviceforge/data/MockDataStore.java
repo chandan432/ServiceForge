@@ -55,22 +55,22 @@ public class MockDataStore {
                 "FILTER-01", new Part("FILTER-01", "Air filter", 10),
                 "BELT-01", new Part("BELT-01", "Drive belt", 5),
                 "VALVE-01", new Part("VALVE-01", "Valve", 0)), Map.of(), Map.of());
-        technicians.add(new Technician(1L, "Jordan Reyes", "North"));
-        technicians.add(new Technician(2L, "Priya Nair", "South"));
-        technicians.add(new Technician(3L, "Sam Okafor", "East"));
+        technicians.add(new Technician(1L, "Jordan Reyes", "North", List.of("HVAC", "Electrical")));
+        technicians.add(new Technician(2L, "Priya Nair", "South", List.of("Plumbing", "HVAC")));
+        technicians.add(new Technician(3L, "Sam Okafor", "East", List.of("Electrical", "Appliance")));
 
         // Seed a couple of non-overlapping jobs so the calendar isn't empty on first run.
         jobs.add(new Job(nextJobId(), 1L, "Acme Corp",
                 LocalDateTime.now().withHour(9).withMinute(0).withSecond(0).withNano(0),
                 LocalDateTime.now().withHour(11).withMinute(0).withSecond(0).withNano(0),
-                JobStatus.SCHEDULED));
+                JobStatus.SCHEDULED, "HVAC"));
         jobs.add(new Job(nextJobId(), 1L, "Northwind Traders",
                 LocalDateTime.now().withHour(14).withMinute(0).withSecond(0).withNano(0),
                 LocalDateTime.now().withHour(15).withMinute(30).withSecond(0).withNano(0),
-                JobStatus.SCHEDULED));
+                JobStatus.SCHEDULED, "Electrical"));
         jobs.add(new Job(nextJobId(), 2L, "Globex", LocalDateTime.now().withHour(10).withMinute(0).withSecond(0).withNano(0),
                 LocalDateTime.now().withHour(12).withMinute(0).withSecond(0).withNano(0),
-                JobStatus.SCHEDULED));
+                JobStatus.SCHEDULED, "Plumbing"));
     }
 
     public List<Technician> getAllTechnicians() {

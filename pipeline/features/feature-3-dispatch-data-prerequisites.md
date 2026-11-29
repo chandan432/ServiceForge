@@ -11,4 +11,13 @@
 
 ## Artifacts this feature touches
 
-To be filled in by the developer and tester agents.
+- `backend/src/main/java/com/serviceforge/model/Technician.java`
+- `backend/src/main/java/com/serviceforge/model/Job.java`
+- `backend/src/main/java/com/serviceforge/data/MockDataStore.java`
+- `backend/src/main/java/com/serviceforge/dto/BookJobRequest.java`
+- `backend/src/main/java/com/serviceforge/service/TechnicianAvailabilityService.java`
+- `backend/src/main/java/com/serviceforge/controller/JobController.java`
+- `frontend/src/app/models/technician.model.ts`
+- `frontend/src/app/models/job.model.ts`
+- `pipeline/decisions/feature-3-decisions.md`
+- `pipeline/features/feature-3-dispatch-data-prerequisites.md`

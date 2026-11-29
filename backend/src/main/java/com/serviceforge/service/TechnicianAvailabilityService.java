@@ -46,8 +46,29 @@ public class TechnicianAvailabilityService {
         return dataStore.getJobsForTechnician(technicianId);
     }
 
+    public List<Job> getScheduledJobs() {
+        synchronized (dataStore) {
+            return dataStore.getAllJobs().stream()
+                    .filter(job -> job.getStatus() == JobStatus.SCHEDULED)
+                    .toList();
+        }
+    }
+
+    public Optional<Job> findJob(Long id) {
+        synchronized (dataStore) {
+            return dataStore.getAllJobs().stream()
+                    .filter(job -> job.getId().equals(id))
+                    .findFirst();
+        }
+    }
+
     /** Books a new job if its time slot and travel buffer do not conflict with existing jobs. */
     public Job bookJob(Long technicianId, String customerName, LocalDateTime startTime, LocalDateTime endTime) {
+        return bookJob(technicianId, customerName, startTime, endTime, null);
+    }
+
+    public Job bookJob(Long technicianId, String customerName, LocalDateTime startTime,
+                       LocalDateTime endTime, String requiredSkill) {
         Technician technician = dataStore.findTechnician(technicianId)
                 .orElseThrow(() -> new IllegalArgumentException("No technician with id " + technicianId));
 
@@ -71,7 +92,8 @@ public class TechnicianAvailabilityService {
                         + " has a conflicting job or travel buffer around " + startTime);
             }
 
-            Job job = new Job(dataStore.nextJobId(), technicianId, customerName, startTime, endTime, JobStatus.SCHEDULED);
+            Job job = new Job(dataStore.nextJobId(), technicianId, customerName, startTime, endTime,
+                    JobStatus.SCHEDULED, requiredSkill);
             return dataStore.save(job);
         }
     }
