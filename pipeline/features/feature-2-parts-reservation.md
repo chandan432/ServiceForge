@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| **Status** | Draft requirements — selected policies confirmed by the learner; full review and mentor confirmation remain open |
+| **Status** | Implementation authorized by the learner using the A3 design; mentor review is separate |
 | **One-line intent** | Let a dispatcher check stock, reserve parts for an already-scheduled job, confirm the reservation after a critic check, and release it. |
 | **Depends on** | Feature 1's scheduled job record and its **45-minute travel-buffer decision**. A reservation references an existing scheduled job; it does not book time or change the buffer. |
-| **In scope** | Check available quantity; request a positive quantity for a scheduled job; prevent over-reservation; identify retries by request ID; confirm only after a successful reservation critic check; release a reservation; accept job notes as data without allowing them to change rules. |
+| **In scope** | Check available quantity; reserve one part and positive quantity for a scheduled job; prevent over-reservation; identify retries by request ID; confirm only after a successful reservation critic check; expire holds after 15 minutes; release a reservation; accept job notes as data without allowing them to change rules. Provide the Angular screen and mock authorization described in the A3 architecture. |
 | **Out of scope** | Backorder creation or fulfillment, partial automatic reservation, purchasing, replenishment, low-stock alerts, editing reservation quantities, changing job schedules, and rebuilding the technician calendar. |
 
 ## User stories
@@ -17,12 +17,19 @@
 ## Definition of Done
 
 - A valid request with sufficient stock, including an exact-stock match, reserves the requested quantity and reports success.
+- A read-only parts catalogue exposes each seeded SKU, name and available quantity. A job's reservations can be listed from the same in-memory store for the future B3 dispatch brief.
 - If stock is positive but insufficient, report the available and short quantities; reserve nothing. If stock is zero, report unavailable and create neither a reservation nor a backorder.
 - Reject malformed or invalid input as a validation error, report unknown jobs or parts as not found, and reject jobs that are not scheduled.
+- The REST API returns `400` with `ApiError` for invalid input, `404` with `ApiError` for unknown jobs or parts, and `409` with `ApiError` for insufficient stock.
 - The same request ID with the same request content returns the original result without reserving twice; reuse of the ID with different content is rejected. A different request ID is not treated as a retry merely because the content matches.
+- A matching retry returns both the original result and the reservation's current status, including after release or expiry.
 - Competing requests cannot over-reserve stock or make availability negative; when two eligible requests compete for one remaining unit, exactly one succeeds.
 - Confirmation finalizes a reservation only after a successful critic check. If the critic rejects the reservation or is unavailable, the reservation is not finalized.
+- An unexpired `HELD` reservation becomes `CONFIRMED` after the critic passes; rejection or unavailability leaves it `HELD`. Repeated confirmation of a `CONFIRMED` reservation returns its current result without another state change or critic check. Confirmation after release or expiry is rejected.
 - Releasing a reservation makes its stock available again; repeating release does not restore stock twice.
+- The reservation owner or an authorized mock dispatcher/admin may release it; real authentication and authorization are out of scope.
+- A hold expires 15 minutes after creation. Before availability, reserve, confirm, or release uses stock, due holds are expired under the shared lock and stock is restored once; confirmation at or after expiry is rejected.
+- A screen allows stock availability, reservation, confirmation, and release through Angular services and displays unavailable and critic-failure results.
 - Job notes are treated as data and cannot bypass stock or reservation rules.
 - Existing job scheduling and the 45-minute travel-buffer behavior remain unchanged.
 
@@ -35,21 +42,20 @@
 - **[USER POLICY CHOICE]** The learner selected all-or-nothing reservation when stock is insufficient and no backorder when stock is unavailable. The requirements above retain those behaviors.
 - **[USER POLICY CHOICE]** The learner selected request-ID-based retries. The requirements now distinguish a retry from a new request with a different ID.
 - **[USER POLICY CHOICE]** The learner selected release and critic-checked confirmation for inclusion, aligning the scope with the A3 assignment. The prior draft excluded release.
-- **[AI REVIEW - A3 alignment]** The assistant added testable criteria for safe repeat release, critic failure, and job notes that cannot bypass rules. These criteria reflect the A3 assignment; the full spec remains subject to human review.
+- **[AI REVIEW - A3 alignment]** The assistant added testable criteria for safe repeat release, critic failure, and job notes that cannot bypass rules. These criteria reflect the A3 assignment.
 
-## Open questions for review
+## Implementation decisions and B3 alignment
 
-- The learner's proposed A3 answers to the first three questions, plus hold
-  expiry and repeated confirmation, are recorded in the
-  [architecture decision](../feature-2-planning/architecture-adr.md). They
-  still require human and mentor approval and alignment with this spec before
-  implementation.
-- What is the exact reservation state and response after critic rejection or unavailability?
-- Are multiple different parts submitted in one request, and if so is the whole request atomic?
-- Who may release a reservation, and are authentication or authorization required?
-- How should a retry communicate current status when its original reservation
-  has since been released or expired?
-- Confirm the course submission path with the mentor: the repository convention uses one numbered spec under `pipeline/features/`.
+The learner authorized the proposed
+[A3 architecture](../feature-2-planning/architecture-adr.md), including
+single-part requests, mock release permissions, confirmation behavior and
+15-minute expiry. A retry returns the original result **and** current status.
+Mentor approval is not claimed.
+
+The B3 assignment excludes expiry and describes a simplified reservation
+request. This approved Feature 2 design intentionally retains expiry and
+request-ID-based retries. The later B3 integration must document and reconcile
+those contract differences rather than silently removing either behavior.
 
 ## Artifacts this feature touches
 
