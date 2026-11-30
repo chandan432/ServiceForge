@@ -19,6 +19,8 @@ public class BookJobRequest {
     @NotNull
     private LocalDateTime endTime;
 
+    private String requiredSkill;
+
     public Long getTechnicianId() {
         return technicianId;
     }
@@ -49,5 +51,13 @@ public class BookJobRequest {
 
     public void setEndTime(LocalDateTime endTime) {
         this.endTime = endTime;
+    }
+
+    public String getRequiredSkill() {
+        return requiredSkill;
+    }
+
+    public void setRequiredSkill(String requiredSkill) {
+        this.requiredSkill = requiredSkill;
     }
 }

@@ -1,6 +1,6 @@
 # Feature 2: Parts Reservation — Architecture Decision
 
-**Status:** Proposed for human review; no implementation or approval is claimed.
+**Status:** Approved by the learner for implementation; mentor review is separate. No implementation is claimed.
 **Input:** [Feature 2 requirements](../features/feature-2-parts-reservation.md).
 
 ## Context
@@ -44,7 +44,7 @@ scheduling and 45-minute travel buffer must remain unchanged.
   rules using data only. Human design and test approvals are separate workflow
   gates.
 
-## Resolved Design Questions — Proposed for Approval
+## Resolved Design Questions — Approved by Learner
 
 - **Scope and states:** One request reserves one part and quantity, creating a
   `HELD` reservation. A hold can become `CONFIRMED`, `RELEASED`, or `EXPIRED`;
@@ -68,13 +68,16 @@ scheduling and 45-minute travel buffer must remain unchanged.
 - **Deployment:** Use one application instance and in-process store; data
   resets on restart. Multi-instance operation needs a different design.
 
-These are learner-proposed decisions, not approvals. The requirements and
-design need human and mentor review and alignment before building.
+The learner authorized these decisions for implementation. Mentor approval is
+not claimed.
 
-**Open question:** A matching reservation retry returns the original result,
-which may describe a hold that has since expired or been released. Decide how
-to communicate the current status alongside that result before implementation;
-the original result alone must not be presented as proof of a current hold.
+**Retry decision:** A matching reservation retry returns the original result
+alongside the current reservation status, including after expiry or release.
+The original result alone is not proof of a current hold.
+
+**B3 assignment deviation:** This design includes 15-minute expiry, while the
+B3 homework assumes expiry is out of scope. The later MCP integration must
+document this difference and adapt to the actual Feature 2 request contract.
 
 ## Reason
 

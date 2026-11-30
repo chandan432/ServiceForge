@@ -1,0 +1,45 @@
+<section>
+  <h2>Parts reservation</h2>
+  <p>Stock is held for 15 minutes until confirmed. Mock identities are not secure authentication.</p>
+  <button type="button" (click)="refreshParts()">Refresh stock</button>
+  <ul>
+    <li *ngFor="let part of parts">
+      {{ part.sku }} — {{ part.name }}: {{ part.availableQuantity }}
+      <strong *ngIf="part.availableQuantity === 0">Unavailable</strong>
+    </li>
+  </ul>
+
+  <form (ngSubmit)="reserve()">
+    <label>Job ID <input name="jobId" type="number" min="1" [(ngModel)]="jobId" required></label>
+    <label>Part
+      <select name="sku" [(ngModel)]="sku" required>
+        <option value="">Select a part</option>
+        <option *ngFor="let part of parts" [value]="part.sku">{{ part.sku }} — {{ part.name }}</option>
+      </select>
+    </label>
+    <label>Quantity <input name="quantity" type="number" min="1" step="1" [(ngModel)]="quantity" required></label>
+    <label>User <input name="user" [(ngModel)]="user" required></label>
+    <label>Request ID <input name="requestId" [(ngModel)]="requestId" required></label>
+    <label>Job notes (optional) <textarea name="notes" [(ngModel)]="notes"></textarea></label>
+    <p>Reuse the same request ID and content to retry; use a new ID for a new reservation.</p>
+    <button type="submit">Reserve</button>
+    <button type="button" (click)="loadReservations()">Load job reservations</button>
+  </form>
+
+  <p role="status" *ngIf="message">{{ message }}</p>
+  <p role="alert" *ngIf="error">{{ error }}</p>
+  <ul>
+    <li *ngFor="let reservation of reservations">
+      <div class="reservation-row">
+        <span class="reservation-details">
+          {{ reservation.id }} — {{ reservation.sku }} × {{ reservation.quantity }} —
+          {{ reservation.status }} (owner: {{ reservation.owner }}, expires: {{ reservation.expiresAt }})
+        </span>
+        <div class="reservation-actions">
+          <button type="button" (click)="confirm(reservation)">Confirm</button>
+          <button type="button" (click)="release(reservation)">Release as {{ user || 'user' }}</button>
+        </div>
+      </div>
+    </li>
+  </ul>
+</section>
