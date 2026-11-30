@@ -22,3 +22,5 @@
 - `dispatcher-mcp/README.md`
 - `pipeline/decisions/feature-4-decisions.md`
 - `pipeline/features/feature-4-dispatcher-mcp-server.md`
+- `backend/src/test/java/com/serviceforge/service/Feature4AvailabilityRegressionTest.java`
+- `dispatcher-mcp/test/feature-4.test.mjs`

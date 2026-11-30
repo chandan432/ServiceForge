@@ -125,3 +125,31 @@ stop the backend or set `SERVICEFORGE_BASE_URL=http://127.0.0.1:1` in the
 child transport environment and invoke a read tool: it should return an
 actionable connection error. The SDK handshake does not verify VS Code's
 confirmation gate.
+
+## Automated tests
+
+From the repository root, build and run the isolated protocol tests:
+
+```sh
+npm --prefix dispatcher-mcp run build
+node --test dispatcher-mcp/test/feature-4.test.mjs
+```
+
+The live integration test is skipped unless `B3_LIVE_BACKEND_URL` is set.
+It creates and releases a reservation, so point it only at a separately
+started, disposable local backend with freshly seeded data. In another
+terminal, start one on port 18080:
+
+```sh
+mvn -f backend/pom.xml spring-boot:run -Dspring-boot.run.arguments=--server.port=18080
+```
+
+Then run:
+
+```sh
+B3_LIVE_BACKEND_URL=http://127.0.0.1:18080 \
+  node --test dispatcher-mcp/test/feature-4.test.mjs
+```
+
+Run the backend regression suite with `mvn -f backend/pom.xml test`. Automated
+tests do not establish that VS Code requires human approval.
