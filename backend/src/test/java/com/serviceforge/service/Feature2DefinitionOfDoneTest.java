@@ -11,6 +11,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -319,5 +322,40 @@ class Feature2DefinitionOfDoneTest {
         assertTrue(store.getJobsForTechnician(1L).contains(booked));
         assertEquals(ReservationStatus.HELD,
                 service.reserve(request("new-job", booked.getId(), "FILTER-01", 1, "owner", null)).result().currentStatus());
+    }
+
+    @Test
+    void scheduledJobCanCheckStockReserveAndPassCriticConfirmation() {
+        TechnicianAvailabilityService bookings = new TechnicianAvailabilityService(store);
+        LocalDateTime start = LocalDateTime.now().plusDays(1).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        var job = bookings.bookJob(1L, "Reservation flow", start, start.plusHours(1));
+        assertEquals(JobStatus.SCHEDULED, job.getStatus());
+
+        ReservationCritic flowCritic = spy(new ReservationCritic());
+        ReservationService flowService = new ReservationService(store, flowCritic);
+        assertEquals(10, flowService.availability("FILTER-01").availableQuantity());
+
+        var outcome = flowService.reserve(request("scheduled-flow", job.getId(), "FILTER-01", 3, "owner", null));
+        Reservation held = outcome.result().originalResult();
+        assertTrue(outcome.created());
+        assertEquals(job.getId(), held.jobId());
+        assertEquals(ReservationStatus.HELD, outcome.result().currentStatus());
+        assertEquals(7, flowService.availability("FILTER-01").availableQuantity());
+
+        Reservation confirmed = flowService.confirm(held.id());
+        assertEquals(ReservationStatus.CONFIRMED, confirmed.status());
+        assertEquals(7, flowService.availability("FILTER-01").availableQuantity());
+        verify(flowCritic).passes(eq(held), eq(job), any());
+    }
+
+    @Test
+    void reservationServiceDoesNotDependOnSchedulingBuffer() throws IOException {
+        String source = Files.readString(Path.of(
+                "src/main/java/com/serviceforge/service/ReservationService.java"));
+
+        assertFalse(source.contains("TechnicianAvailabilityService"),
+                "ReservationService must not depend on TechnicianAvailabilityService");
+        assertFalse(source.contains("TRAVEL_BUFFER_MINUTES"),
+                "ReservationService must not reference the scheduling travel-buffer constant");
     }
 }
