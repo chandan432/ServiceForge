@@ -2,7 +2,9 @@ package com.serviceforge.controller;
 
 import com.serviceforge.dto.ApiError;
 import com.serviceforge.dto.BookJobRequest;
+import com.serviceforge.dto.JobAvailability;
 import com.serviceforge.model.Job;
+import com.serviceforge.model.JobStatus;
 import com.serviceforge.service.InvalidBookingException;
 import com.serviceforge.service.TechnicianAvailabilityService;
 import jakarta.validation.Valid;
@@ -36,6 +38,25 @@ public class JobController {
         return availabilityService.findJob(id)
                 .<ResponseEntity<?>>map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.status(404).body(new ApiError("No job with id " + id)));
+    }
+
+    @GetMapping("/{id}/availability/{technicianId}")
+    public ResponseEntity<?> availability(@PathVariable Long id, @PathVariable Long technicianId) {
+        var job = availabilityService.findJob(id);
+        if (job.isEmpty()) {
+            return ResponseEntity.status(404).body(new ApiError("No job with id " + id));
+        }
+        if (availabilityService.findTechnician(technicianId).isEmpty()) {
+            return ResponseEntity.status(404).body(new ApiError("No technician with id " + technicianId));
+        }
+        if (job.get().getStatus() != JobStatus.SCHEDULED) {
+            return ResponseEntity.badRequest().body(new ApiError("Job is not scheduled"));
+        }
+        var conflicts = availabilityService.conflictsForJob(job.get(), technicianId).stream()
+                .map(conflict -> new JobAvailability.Conflict(
+                        conflict.getId(), conflict.getStartTime(), conflict.getEndTime()))
+                .toList();
+        return ResponseEntity.ok(new JobAvailability(id, technicianId, conflicts));
     }
 
     @PostMapping

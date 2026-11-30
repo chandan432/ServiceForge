@@ -62,6 +62,21 @@ public class TechnicianAvailabilityService {
         }
     }
 
+    /** Point-in-time conflicts for a job, excluding that job and no other commitment. */
+    public List<Job> conflictsForJob(Job job, Long technicianId) {
+        synchronized (dataStore) {
+            return dataStore.getJobsForTechnician(technicianId).stream()
+                    .filter(existing -> !existing.getId().equals(job.getId()))
+                    .filter(existing -> conflicts(job.getStartTime(), job.getEndTime(), existing))
+                    .toList();
+        }
+    }
+
+    private boolean conflicts(LocalDateTime startTime, LocalDateTime endTime, Job existing) {
+        return startTime.isBefore(existing.getEndTime().plusMinutes(TRAVEL_BUFFER_MINUTES))
+                && existing.getStartTime().isBefore(endTime.plusMinutes(TRAVEL_BUFFER_MINUTES));
+    }
+
     /** Books a new job if its time slot and travel buffer do not conflict with existing jobs. */
     public Job bookJob(Long technicianId, String customerName, LocalDateTime startTime, LocalDateTime endTime) {
         return bookJob(technicianId, customerName, startTime, endTime, null);
@@ -79,12 +94,8 @@ public class TechnicianAvailabilityService {
         synchronized (dataStore) {
             List<Job> existingJobs = dataStore.getJobsForTechnician(technicianId);
 
-            LocalDateTime reservedEndTime = endTime.plusMinutes(TRAVEL_BUFFER_MINUTES);
-            boolean hasConflict = existingJobs.stream().anyMatch(existing -> {
-                LocalDateTime existingReservedEndTime = existing.getEndTime().plusMinutes(TRAVEL_BUFFER_MINUTES);
-                return startTime.isBefore(existingReservedEndTime)
-                    && existing.getStartTime().isBefore(reservedEndTime);
-            });
+            boolean hasConflict = existingJobs.stream()
+                    .anyMatch(existing -> conflicts(startTime, endTime, existing));
 
             if (hasConflict) {
                 throw new IllegalStateException(
