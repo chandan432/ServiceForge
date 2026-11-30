@@ -50,8 +50,8 @@ the **same ID and identical content**, including notes, never a new ID.
 
 ## VS Code / Copilot configuration
 
-Open the repository root as the VS Code workspace. After building, create
-`.vscode/mcp.json` in that workspace:
+Open the repository root as the VS Code workspace. After building, the
+included `.vscode/mcp.json` provides this editor-managed configuration:
 
 ```json
 {
@@ -85,10 +85,11 @@ model-supplied boolean is an approval gate. The host must require an explicit
 human confirmation **before every** `reserve_part_for_job` invocation. Disable
 global/session auto-approval and any remembered tool/server approval; use
 manual permissions, not bypass, assisted, or autonomous modes. In VS Code,
-inspect the tool's approval settings (including
-`chat.tools.eligibleForAutoApproval` if available) and ensure the reservation
-tool cannot be auto-approved. Settings and tool identifiers depend on the
-installed VS Code version; do not assume configuration alone proves the gate.
+inspect and clear saved tool/server approvals. Settings and tool identifiers
+depend on the installed VS Code version; do not assume configuration alone
+proves the gate. In Copilot sessions, a `chat.tools.eligibleForAutoApproval`
+policy alone does not guarantee a prompt: saved approvals or assisted
+permissions can still allow calls.
 Disable the write tool in the host's tool picker, or do not use it, if you
 cannot establish this gate. Never choose “always allow”.
 
@@ -107,7 +108,10 @@ To verify on the actual host, using a disposable local backend instance:
    cannot be verified. A deny/approve exercise must be performed by a human
    on the actual host; a generic MCP client handshake does not prove it.
 
-No actual VS Code approval-gate exercise is claimed by this implementation.
+During local review, two reservation requests executed without an approval
+prompt. The host gate is therefore **not verified**; keep the write tool
+disabled or do not use it until an actual deny-and-approve exercise succeeds.
+Read-only tool checks do not establish the write approval gate.
 
 ## SDK handshake and read-only smoke check
 
