@@ -4,16 +4,18 @@
 
 The local backend, frontend, and MCP checks passed. The backend suite ran 40
 tests with no failures, errors, or skips, including the new atomic batch
-reservation tests; the frontend screen test passed; the
-MCP build succeeded and its protocol suite passed 8 tests with 1 live-backend
-test skipped. The exact commands and captured results are in
+reservation tests; the frontend screen test passed; the MCP build succeeded
+and all 9 MCP protocol/live-backend tests passed. The exact commands and
+captured results are in
 [validation-backend.txt](./validation-backend.txt),
 [validation-frontend.txt](./validation-frontend.txt), and
 [validation-mcp.txt](./validation-mcp.txt).
 
-The QA-agent instructions and CI workflow are present in the branch. CI has
-not run remotely because this branch has not been pushed. The skipped live MCP
-test requires `B3_LIVE_BACKEND_URL`; no live service was used.
+The QA-agent instructions and CI workflow are present in the branch. GitHub
+Actions initially failed because `npm ci` had no frontend lockfile. Adding
+`frontend/package-lock.json` fixed the clean-install step; the rerun passed on
+commit `a61c17a`. The live MCP check used a separately started, seeded backend
+on loopback and released its test reservation.
 
 ## Definition-of-Done mapping
 
@@ -41,7 +43,7 @@ test requires `B3_LIVE_BACKEND_URL`; no live service was used.
 | DOD-20 | `Feature2DefinitionOfDoneTest#batchReservesDistinctPartsAtomicallyAndTracksItemLifecycles` | Pass |
 | Metric-01 | `Feature2DefinitionOfDoneTest#insufficientAndZeroStockDoNotCreateReservationsOrBackorders` | Pass |
 | Metric-02 | `Feature2DefinitionOfDoneTest#requestIdsDistinguishRetriesFromNewAndChangedRequests`; `#retriesReturnOriginalAndCurrentStatusAfterReleaseAndExpiry` | Pass |
-| Contract-01 | MCP `DoD 4 and 5: stock and reservation requests preserve data and backend retry/status/errors`; invalid-input and timeout cases in the MCP DoD 6 tests | Pass against a loopback fake backend. The live Spring-backend test is skipped. |
+| Contract-01 | MCP `DoD 4 and 5: stock and reservation requests preserve data and backend retry/status/errors`; invalid-input and timeout cases in the MCP DoD 6 tests; live Spring-backend test | Pass against the loopback fake backend and the disposable live backend. |
 | Integration-01 | `Feature2DefinitionOfDoneTest#scheduledJobCanCheckStockReserveAndPassCriticConfirmation` | Pass in-process; uses the booking service, seeded store, and deterministic critic. |
 
 These are mappings to the current repository spec and tests, not to the
@@ -56,19 +58,18 @@ strategy are in [test-plan.md](./test-plan.md).
   passed**.
 - MCP build: `npm --prefix dispatcher-mcp run build` — **succeeded**.
 - MCP tests: `node --test dispatcher-mcp/test/feature-4.test.mjs` — **8
-  passed, 0 failed, 1 skipped** (live backend needs `B3_LIVE_BACKEND_URL`).
+  passed, 0 failed, 1 skipped** in the fake-backend-only run.
+- MCP live test: `B3_LIVE_BACKEND_URL=http://127.0.0.1:18080 node --test
+  dispatcher-mcp/test/feature-4.test.mjs` — **9 passed, 0 failed, 0 skipped**.
 
 The backend suite was rerun after implementation of the batch API and its
 regression tests. Maven 3.9.9 ran with the available Java 17 runtime; the
-temporary Maven download was not added to the repository.
+temporary Maven download was not added to the repository. GitHub Actions run
+[46929378971](https://github.com/chandan432/ServiceForge/actions/runs/46929378971)
+passed after the frontend lockfile was added.
 
 ## Remaining evidence limits
 
-- GitHub Actions is configured in
-  [.github/workflows/feature2-validation.yml](../../.github/workflows/feature2-validation.yml),
-  but has not been verified on GitHub until the branch is pushed.
-- The MCP test against a live Spring backend was not run; protocol contract
-  tests use a loopback fake backend.
 - The frontend test is not a browser-rendering or end-to-end test.
 - Actual learner active minutes were not stopwatch-tracked; see
   [time-log.md](./time-log.md). Do not present an estimate as measured time.

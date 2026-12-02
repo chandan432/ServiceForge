@@ -48,9 +48,11 @@ silently weakening that invariant.
 - C1 test planning, the QA-agent instructions, suite evidence, and the
   automatic GitHub Actions workflow are now present on this branch. Their
   local test results are recorded in the [validation report](./validation-report.md).
-- Remote Actions evidence remains pending until the branch is pushed. The
-  live MCP test also remains skipped without a disposable backend URL; the
-  frontend check is not browser-based.
+- The first remote Actions run failed because the frontend had no lockfile for
+  `npm ci`. Adding `frontend/package-lock.json` fixed that; rerun
+  [46929378971](https://github.com/chandan432/ServiceForge/actions/runs/46929378971)
+  passed. The optional live MCP test also passed against a disposable local
+  backend. The frontend check is not browser-based.
 - No production optimization was implemented or claimed: the classroom
   assumptions do not establish which production behavior to change or a
   measurable baseline. The three candidates above remain proposals until a
