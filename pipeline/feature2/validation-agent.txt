@@ -1,0 +1,30 @@
+# Historical QA-agent run before the batch-reservation addendum (35 backend tests).
+$ /tmp/serviceforge-maven/bin/mvn -f backend/pom.xml test
+[INFO] Tests run: 35, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+$ node --test frontend/test/feature-2-screen.test.cjs
+✔ screen delegates stock, reserve, confirm and release; displays unavailable and critic failure
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+ℹ skipped 0
+
+$ npm --prefix dispatcher-mcp run build
+> serviceforge-dispatcher-mcp@1.0.0 build
+> tsc -p tsconfig.json
+
+$ node --test dispatcher-mcp/test/feature-4.test.mjs
+✔ DoD 1: actual stdio handshake, exact discovery, schemas and read-only annotations
+✔ DoD 2: real job window, named skill mismatch, omitted matches, null and unknown IDs
+✔ DoD 4 and 5: stock and reservation requests preserve data and backend retry/status/errors
+✔ DoD 6: invalid inputs contact no backend; errors and unknown write timeout are actionable
+✔ DoD 6: refused loopback connection does not hang the session
+✔ DoD 7: catalogue limit, empty brief, boundaries, ordering, status filtering and UTF-8 limit
+✔ DoD 8: user-selected prompt requires jobId, gives review sequence and causes no writes
+✔ DoD 9: documented clean build, stdio configuration, examples, errors and limitations
+﹣ live Spring backend: availability, stock, idempotency and actionable errors # Set B3_LIVE_BACKEND_URL to a disposable local backend
+ℹ tests 9
+ℹ pass 8
+ℹ fail 0
+ℹ skipped 1

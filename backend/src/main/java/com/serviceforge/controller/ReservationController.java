@@ -1,7 +1,9 @@
 package com.serviceforge.controller;
 
 import com.serviceforge.dto.ApiError;
+import com.serviceforge.dto.ReservePartItem;
 import com.serviceforge.dto.ReservePartRequest;
+import com.serviceforge.dto.ReservePartsRequest;
 import com.serviceforge.service.ReservationException;
 import com.serviceforge.service.ReservationService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -16,6 +18,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @RestController
 public class ReservationController {
@@ -51,6 +56,27 @@ public class ReservationController {
                 text(body, "requestId", false), job.longValue(), text(body, "sku", false),
                 quantity.intValue(), text(body, "user", false), text(body, "notes", true));
         ReservationService.ReserveOutcome outcome = service.reserve(request);
+        return ResponseEntity.status(outcome.created() ? 201 : 200).body(outcome.result());
+    }
+
+    @PostMapping("/api/reservations/batch")
+    public ResponseEntity<?> reserveBatch(@RequestBody JsonNode body) {
+        if (!body.isObject()) throw invalid();
+        JsonNode job = body.get("jobId");
+        JsonNode itemsNode = body.get("items");
+        if (job == null || !job.isIntegralNumber() || !job.canConvertToLong()
+                || itemsNode == null || !itemsNode.isArray()) throw invalid();
+        List<ReservePartItem> items = new ArrayList<>();
+        for (JsonNode item : itemsNode) {
+            if (!item.isObject()) throw invalid();
+            JsonNode quantity = item.get("quantity");
+            if (quantity == null || !quantity.isIntegralNumber() || !quantity.canConvertToInt()) throw invalid();
+            items.add(new ReservePartItem(text(item, "sku", false), quantity.intValue()));
+        }
+        ReservePartsRequest request = new ReservePartsRequest(
+                text(body, "requestId", false), job.longValue(), items, text(body, "user", false),
+                text(body, "notes", true));
+        ReservationService.BatchReserveOutcome outcome = service.reserveBatch(request);
         return ResponseEntity.status(outcome.created() ? 201 : 200).body(outcome.result());
     }
 

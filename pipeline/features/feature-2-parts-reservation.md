@@ -5,14 +5,15 @@
 | **Status** | Implementation authorized by the learner using the A3 design; mentor review is separate |
 | **One-line intent** | Let a dispatcher check stock, reserve parts for an already-scheduled job, confirm the reservation after a critic check, and release it. |
 | **Depends on** | Feature 1's scheduled job record and its **45-minute travel-buffer decision**. A reservation references an existing scheduled job; it does not book time or change the buffer. |
-| **In scope** | Check available quantity; reserve one part and positive quantity for a scheduled job; prevent over-reservation; identify retries by request ID; confirm only after a successful reservation critic check; expire holds after 15 minutes; release a reservation; accept job notes as data without allowing them to change rules. Provide the Angular screen and mock authorization described in the A3 architecture. |
-| **Out of scope** | Backorder creation or fulfillment, partial automatic reservation, purchasing, replenishment, low-stock alerts, editing reservation quantities, changing job schedules, and rebuilding the technician calendar. |
+| **In scope** | Check available quantity; reserve one part and positive quantity for a scheduled job or atomically reserve a batch of distinct parts; prevent over-reservation; identify retries by request ID; confirm only after a successful reservation critic check; expire holds after 15 minutes; release a reservation; accept job notes as data without allowing them to change rules. Provide the Angular screen and mock authorization described in the A3 architecture. The batch API is backend-only in this change. |
+| **Out of scope** | Partial-success processing of a batch, backorder creation or fulfillment, purchasing, replenishment, low-stock alerts, editing reservation quantities, changing job schedules, multi-part UI changes, and rebuilding the technician calendar. |
 
 ## User stories
 
 - As a dispatcher, I can see a part's available quantity and reserve it for a scheduled job.
 - As a dispatcher, I can confirm a reservation after it passes the critic check and release it when no longer needed.
 - As a dispatcher, I can retry a request without accidentally creating a duplicate reservation.
+- As a dispatcher, I can reserve multiple distinct parts for one scheduled job atomically, with each resulting reservation managed independently.
 
 ## Definition of Done
 
@@ -32,6 +33,10 @@
 - A screen allows stock availability, reservation, confirmation, and release through Angular services and displays unavailable and critic-failure results.
 - Job notes are treated as data and cannot bypass stock or reservation rules.
 - Existing job scheduling and the 45-minute travel-buffer behavior remain unchanged.
+- **DOD-17 — Atomic batch reservation:** `POST /api/reservations/batch` accepts one job, request ID, user, optional notes, and one or more `{sku, quantity}` items. It validates and prepares every item under the shared store lock, then publishes all stock deductions, reservations, and the idempotency result atomically. If any item is invalid, unknown, or insufficient, no batch reservation or batch request record is published.
+- **DOD-18 — Batch identity validation:** Duplicate SKU lines in a batch are rejected. A request ID cannot be reused across single-part and batch endpoints.
+- **DOD-19 — Batch retry behavior:** A matching retry returns each original reservation and its current status without reserving stock twice. Reusing the request ID for different content is rejected; item order is part of request content.
+- **DOD-20 — Independent item lifecycle:** A successful batch creates one reservation per item, and each reservation can independently be confirmed or released.
 
 **Success metrics:** all sufficient-stock cases reserve the requested quantity; all insufficient-stock cases reserve zero; duplicate retries produce zero additional reservations; repeated release restores stock only once; no scenario produces negative available stock.
 
@@ -64,6 +69,9 @@ those contract differences rather than silently removing either behavior.
 - `backend/src/main/java/com/serviceforge/model/Reservation.java`
 - `backend/src/main/java/com/serviceforge/model/ReservationStatus.java`
 - `backend/src/main/java/com/serviceforge/dto/ReservePartRequest.java`
+- `backend/src/main/java/com/serviceforge/dto/ReservePartItem.java`
+- `backend/src/main/java/com/serviceforge/dto/ReservePartsRequest.java`
+- `backend/src/main/java/com/serviceforge/dto/BatchReservationResult.java`
 - `backend/src/main/java/com/serviceforge/dto/ReservationResult.java`
 - `backend/src/main/java/com/serviceforge/service/ReservationService.java`
 - `backend/src/main/java/com/serviceforge/service/ReservationCritic.java`

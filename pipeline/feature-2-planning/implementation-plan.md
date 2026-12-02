@@ -15,3 +15,15 @@ required before implementation.
 T-03 is highest risk because stock, retries, confirmation, expiry, and release
 must remain correct when requests overlap. If tests fail, return the relevant
 findings to the Build agent; do not weaken the requirements to make tests pass.
+
+## Approved batch-reservation addendum
+
+The learner approved an additive backend-only batch endpoint for the C1
+handout's partial-failure case. Preserve the existing single-part API. A batch
+contains one or more distinct SKU/quantity items for one scheduled job and one
+request ID. It is all-or-nothing: validate and prepare all changes under the
+shared lock, then publish once. Any invalid, unknown, or insufficient item
+leaves stock, reservations, and idempotency records unchanged. A successful
+batch creates independent reservations that can be confirmed or released
+separately. Duplicate SKUs and request-ID reuse across single/batch endpoints
+are rejected. This backend extension does not add multi-part UI behavior.

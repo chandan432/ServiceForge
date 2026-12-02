@@ -6,6 +6,7 @@ import com.serviceforge.model.Technician;
 import com.serviceforge.model.Part;
 import com.serviceforge.model.Reservation;
 import com.serviceforge.dto.ReservePartRequest;
+import com.serviceforge.dto.ReservePartsRequest;
 import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Component;
 
@@ -29,17 +30,24 @@ public class MockDataStore {
     private final List<Job> jobs = new ArrayList<>();
     private final AtomicLong jobIdSequence = new AtomicLong(1);
     public record RequestResult(ReservePartRequest request, Reservation original) {}
+    public record BatchRequestResult(ReservePartsRequest request, List<Reservation> original) {
+        public BatchRequestResult {
+            original = List.copyOf(original);
+        }
+    }
     public record InventoryState(Map<String, Part> parts, Map<String, Reservation> reservations,
-                                 Map<String, RequestResult> requests) {
+                                 Map<String, RequestResult> requests,
+                                 Map<String, BatchRequestResult> batchRequests) {
         public InventoryState {
             parts = Map.copyOf(parts);
             reservations = Map.copyOf(reservations);
             requests = Map.copyOf(requests);
+            batchRequests = Map.copyOf(batchRequests);
         }
     }
 
     // Access and replacement are performed only while synchronized on this store.
-    private InventoryState inventory = new InventoryState(Map.of(), Map.of(), Map.of());
+    private InventoryState inventory = new InventoryState(Map.of(), Map.of(), Map.of(), Map.of());
 
     public synchronized InventoryState inventory() {
         return inventory;
@@ -54,7 +62,7 @@ public class MockDataStore {
         inventory = new InventoryState(Map.of(
                 "FILTER-01", new Part("FILTER-01", "Air filter", 10),
                 "BELT-01", new Part("BELT-01", "Drive belt", 5),
-                "VALVE-01", new Part("VALVE-01", "Valve", 0)), Map.of(), Map.of());
+                "VALVE-01", new Part("VALVE-01", "Valve", 0)), Map.of(), Map.of(), Map.of());
         technicians.add(new Technician(1L, "Jordan Reyes", "North", List.of("HVAC", "Electrical")));
         technicians.add(new Technician(2L, "Priya Nair", "South", List.of("Plumbing", "HVAC")));
         technicians.add(new Technician(3L, "Sam Okafor", "East", List.of("Electrical", "Appliance")));

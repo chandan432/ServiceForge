@@ -75,4 +75,43 @@ class Feature2RestDefinitionOfDoneTest {
         mvc.perform(get("/api/jobs/1/reservations")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].requestId").value("http"));
     }
+
+    @Test
+    void batchEndpointReturnsAllReservationsAndDoesNotPartiallyMutateOnFailure() throws Exception {
+        String batch = "{\"requestId\":\"batch-http\",\"jobId\":1,\"user\":\"u\","
+                + "\"items\":[{\"sku\":\"FILTER-01\",\"quantity\":2},"
+                + "{\"sku\":\"BELT-01\",\"quantity\":1}]}";
+        mvc.perform(post("/api/reservations/batch").contentType(MediaType.APPLICATION_JSON).content(batch))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.reservations.length()").value(2))
+                .andExpect(jsonPath("$.reservations[0].currentStatus").value("HELD"));
+        mvc.perform(post("/api/reservations/batch").contentType(MediaType.APPLICATION_JSON).content(batch))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reservations.length()").value(2));
+
+        String failure = "{\"requestId\":\"batch-failure\",\"jobId\":1,\"user\":\"u\","
+                + "\"items\":[{\"sku\":\"FILTER-01\",\"quantity\":2},"
+                + "{\"sku\":\"VALVE-01\",\"quantity\":1}]}";
+        mvc.perform(post("/api/reservations/batch").contentType(MediaType.APPLICATION_JSON).content(failure))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.message", containsString("VALVE-01")));
+        mvc.perform(get("/api/parts/FILTER-01")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.availableQuantity").value(8));
+        mvc.perform(get("/api/jobs/1/reservations")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    void batchEndpointRejectsMalformedAndDuplicateSkuItems() throws Exception {
+        String[] invalid = {
+                "[]", "{}", "{\"requestId\":\"x\",\"jobId\":1,\"user\":\"u\",\"items\":[]}",
+                "{\"requestId\":\"x\",\"jobId\":1,\"user\":\"u\",\"items\":[{\"sku\":\"FILTER-01\",\"quantity\":1.5}]}"
+        };
+        for (String body : invalid) {
+            mvc.perform(post("/api/reservations/batch").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").isString());
+        }
+        String duplicate = "{\"requestId\":\"x\",\"jobId\":1,\"user\":\"u\",\"items\":["
+                + "{\"sku\":\"FILTER-01\",\"quantity\":1},{\"sku\":\"FILTER-01\",\"quantity\":2}]}";
+        mvc.perform(post("/api/reservations/batch").contentType(MediaType.APPLICATION_JSON).content(duplicate))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message", containsString("Duplicate SKU")));
+    }
 }

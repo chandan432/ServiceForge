@@ -38,6 +38,18 @@ scheduling and 45-minute travel buffer must remain unchanged.
   reused for different content is rejected. Release changes an active
   reservation to released and restores its stock once; repeated release
   returns success without another stock change.
+- **Batch reservation addendum (learner-approved):** Preserve the existing
+  single-part endpoint and add `POST /api/reservations/batch`. A batch has one
+  job, request ID, user, optional notes, and one or more distinct SKU/quantity
+  items. Validate all items and prepare updated state under the same store lock;
+  publish all deductions, per-item reservations, and the batch request result
+  in one inventory-state assignment. Any invalid, unknown, or insufficient
+  item rejects the entire batch without publishing partial changes. Duplicate
+  SKUs are rejected. A successful batch creates one independent reservation
+  per item; each can be confirmed or released independently. A matching retry
+  returns every original reservation with its current status. Request content,
+  including item order, is compared exactly. Request IDs cannot be reused
+  across single and batch endpoints.
 - **Confirm and critic:** Run an in-process critic in the confirmation action,
   under the same lock as the final status change. The critic is a runtime
   check, not a human approval gate. It checks reservation, job, and stock
@@ -46,10 +58,11 @@ scheduling and 45-minute travel buffer must remain unchanged.
 
 ## Resolved Design Questions — Approved by Learner
 
-- **Scope and states:** One request reserves one part and quantity, creating a
-  `HELD` reservation. A hold can become `CONFIRMED`, `RELEASED`, or `EXPIRED`;
-  a confirmed reservation can be released. Repeated release returns success
-  without restoring stock again.
+- **Scope and states:** The existing single-part request reserves one part
+  and quantity, creating a `HELD` reservation. The learner-approved batch
+  endpoint creates one independent reservation per distinct item. A hold can
+  become `CONFIRMED`, `RELEASED`, or `EXPIRED`; a confirmed reservation can be
+  released. Repeated release returns success without restoring stock again.
 - **Expiry:** A hold expires 15 minutes after creation. Before an availability,
   reserve, confirm, or release operation uses stock, expire due holds under the
   same lock and restore their stock once. At the expiry timestamp a hold is
@@ -70,6 +83,12 @@ scheduling and 45-minute travel buffer must remain unchanged.
 
 The learner authorized these decisions for implementation. Mentor approval is
 not claimed.
+
+The learner later approved the additive batch-reservation behavior above to
+address the C1 handout's partial-failure/rollback case. The handout's
+multi-part transaction is now in scope only through this explicit addendum;
+partial-success batches remain out of scope. The Angular screen remains
+single-part.
 
 **Retry decision:** A matching reservation retry returns the original result
 alongside the current reservation status, including after expiry or release.
