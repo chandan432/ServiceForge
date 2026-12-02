@@ -1,0 +1,17 @@
+✔ DoD 1: actual stdio handshake, exact discovery, schemas and read-only annotations (141.418417ms)
+✔ DoD 2: real job window, named skill mismatch, omitted matches, null and unknown IDs (167.998709ms)
+✔ DoD 4 and 5: stock and reservation requests preserve data and backend retry/status/errors (154.220084ms)
+✔ DoD 6: invalid inputs contact no backend; errors and unknown write timeout are actionable (5147.904792ms)
+✔ DoD 6: refused loopback connection does not hang the session (254.120916ms)
+✔ DoD 7: catalogue limit, empty brief, boundaries, ordering, status filtering and UTF-8 limit (160.454208ms)
+✔ DoD 8: user-selected prompt requires jobId, gives review sequence and causes no writes (118.352042ms)
+✔ DoD 9: documented clean build, stdio configuration, examples, errors and limitations (0.404875ms)
+﹣ live Spring backend: availability, stock, idempotency and actionable errors (0.060791ms) # Set B3_LIVE_BACKEND_URL to a disposable local backend
+ℹ tests 9
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 6326.055167

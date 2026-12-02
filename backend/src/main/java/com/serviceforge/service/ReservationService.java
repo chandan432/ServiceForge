@@ -1,10 +1,14 @@
 package com.serviceforge.service;
 
 import com.serviceforge.data.MockDataStore;
+import com.serviceforge.data.MockDataStore.BatchRequestResult;
 import com.serviceforge.data.MockDataStore.InventoryState;
 import com.serviceforge.data.MockDataStore.RequestResult;
+import com.serviceforge.dto.BatchReservationResult;
+import com.serviceforge.dto.ReservePartItem;
 import com.serviceforge.dto.ReservationResult;
 import com.serviceforge.dto.ReservePartRequest;
+import com.serviceforge.dto.ReservePartsRequest;
 import com.serviceforge.model.Job;
 import com.serviceforge.model.JobStatus;
 import com.serviceforge.model.Part;
@@ -15,9 +19,12 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -74,6 +81,9 @@ public class ReservationService {
             Instant now = Instant.now();
             expireDue(now);
             InventoryState state = store.inventory();
+            if (state.batchRequests().containsKey(request.requestId())) {
+                throw conflict("Request ID was already used for a batch reservation");
+            }
             RequestResult prior = state.requests().get(request.requestId());
             if (prior != null) {
                 if (!prior.request().equals(request)) throw conflict("Request ID was already used with different content");
@@ -97,10 +107,67 @@ public class ReservationService {
             reservations.put(reservation.id(), reservation);
             Map<String, RequestResult> requests = new HashMap<>(state.requests());
             requests.put(request.requestId(), new RequestResult(request, reservation));
-            InventoryState next = new InventoryState(parts, reservations, requests);
+            InventoryState next = new InventoryState(parts, reservations, requests, state.batchRequests());
             ReservationResult result = new ReservationResult(reservation, reservation.status());
             store.publishInventory(next);
             return new ReserveOutcome(result, true);
+        }
+    }
+
+    public record BatchReserveOutcome(BatchReservationResult result, boolean created) {}
+
+    public BatchReserveOutcome reserveBatch(ReservePartsRequest request) {
+        ReservePartsRequest validated = validateBatch(request);
+        synchronized (store) {
+            Instant now = Instant.now();
+            expireDue(now);
+            InventoryState state = store.inventory();
+            if (state.requests().containsKey(validated.requestId())) {
+                throw conflict("Request ID was already used for a single-part reservation");
+            }
+            BatchRequestResult prior = state.batchRequests().get(validated.requestId());
+            if (prior != null) {
+                if (!prior.request().equals(validated)) {
+                    throw conflict("Request ID was already used with different content");
+                }
+                return new BatchReserveOutcome(batchResult(prior.original(), state), false);
+            }
+
+            Job job = findJob(validated.jobId());
+            if (job.getStatus() != JobStatus.SCHEDULED) throw conflict("Job is not scheduled");
+
+            Map<String, Part> parts = new HashMap<>(state.parts());
+            Map<String, Reservation> reservations = new HashMap<>(state.reservations());
+            List<Reservation> originals = new ArrayList<>();
+            for (ReservePartItem item : validated.items()) {
+                Part part = parts.get(item.sku());
+                if (part == null) {
+                    throw new ReservationException(HttpStatus.NOT_FOUND, "Part not found: " + item.sku());
+                }
+                if (part.availableQuantity() < item.quantity()) {
+                    if (part.availableQuantity() == 0) {
+                        throw conflict("Part unavailable for " + item.sku() + "; available quantity: 0");
+                    }
+                    throw conflict("Insufficient stock for " + item.sku() + "; available quantity: "
+                            + part.availableQuantity() + ", short quantity: "
+                            + (item.quantity() - part.availableQuantity()));
+                }
+
+                Reservation reservation = new Reservation(UUID.randomUUID().toString(), validated.jobId(),
+                        item.sku(), item.quantity(), validated.user(), validated.requestId(), now,
+                        now.plus(HOLD_DURATION), validated.notes(), ReservationStatus.HELD);
+                parts.put(part.sku(), new Part(part.sku(), part.name(),
+                        part.availableQuantity() - item.quantity()));
+                reservations.put(reservation.id(), reservation);
+                originals.add(reservation);
+            }
+
+            Map<String, BatchRequestResult> batchRequests = new HashMap<>(state.batchRequests());
+            batchRequests.put(validated.requestId(), new BatchRequestResult(validated, originals));
+            InventoryState next = new InventoryState(parts, reservations, state.requests(), batchRequests);
+            BatchReservationResult result = batchResult(originals, next);
+            store.publishInventory(next);
+            return new BatchReserveOutcome(result, true);
         }
     }
 
@@ -131,7 +198,8 @@ public class ReservationService {
             Reservation confirmed = reservation.withStatus(ReservationStatus.CONFIRMED);
             Map<String, Reservation> reservations = new HashMap<>(state.reservations());
             reservations.put(confirmed.id(), confirmed);
-            InventoryState next = new InventoryState(state.parts(), reservations, state.requests());
+            InventoryState next = new InventoryState(state.parts(), reservations, state.requests(),
+                    state.batchRequests());
             Instant finalizedAt = Instant.now();
             if (!finalizedAt.isBefore(reservation.expiresAt())) {
                 expireDue(finalizedAt);
@@ -175,7 +243,8 @@ public class ReservationService {
                 changed = true;
             }
         }
-        if (changed) store.publishInventory(new InventoryState(parts, reservations, state.requests()));
+        if (changed) store.publishInventory(new InventoryState(parts, reservations, state.requests(),
+                state.batchRequests()));
     }
 
     private void publishRelease(InventoryState state, Reservation reservation) {
@@ -185,7 +254,41 @@ public class ReservationService {
                 Math.addExact(part.availableQuantity(), reservation.quantity())));
         Map<String, Reservation> reservations = new HashMap<>(state.reservations());
         reservations.put(reservation.id(), reservation);
-        store.publishInventory(new InventoryState(parts, reservations, state.requests()));
+        store.publishInventory(new InventoryState(parts, reservations, state.requests(), state.batchRequests()));
+    }
+
+    private static ReservePartsRequest validateBatch(ReservePartsRequest request) {
+        if (request == null) throw bad("Request is required");
+        requireText(request.requestId(), "Request ID");
+        requireId(request.jobId());
+        requireText(request.user(), "User");
+        if (request.items() == null || request.items().isEmpty()) {
+            throw bad("At least one part item is required");
+        }
+        Set<String> skus = new HashSet<>();
+        List<ReservePartItem> items = new ArrayList<>();
+        for (ReservePartItem item : request.items()) {
+            if (item == null) throw bad("Part item is required");
+            requireText(item.sku(), "SKU");
+            if (item.quantity() == null || item.quantity() <= 0) {
+                throw bad("Quantity for " + item.sku() + " must be positive");
+            }
+            if (!skus.add(item.sku())) throw bad("Duplicate SKU in batch: " + item.sku());
+            items.add(item);
+        }
+        return new ReservePartsRequest(request.requestId(), request.jobId(), List.copyOf(items),
+                request.user(), request.notes());
+    }
+
+    private static BatchReservationResult batchResult(List<Reservation> originals, InventoryState state) {
+        List<ReservationResult> results = originals.stream().map(original -> {
+            Reservation current = state.reservations().get(original.id());
+            if (current == null) {
+                throw new IllegalStateException("Batch reservation is missing an item: " + original.id());
+            }
+            return new ReservationResult(original, current.status());
+        }).toList();
+        return new BatchReservationResult(results);
     }
 
     private Job findJob(Long id) {

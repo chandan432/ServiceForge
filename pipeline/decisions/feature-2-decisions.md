@@ -39,3 +39,30 @@ single process only. Future job-status mutations must use the same store lock.
 The 45-minute scheduling buffer remains the Feature 1 decision and is not an
 inventory calculation. B3 must reconcile its simpler request and no-expiry
 assumptions with this contract; no MCP integration is part of Feature 2.
+
+## Learner-approved C1 batch reservation addendum
+
+To cover the C1 handout's partial mid-reservation failure requirement without
+changing the existing single-part contract:
+
+- Add `POST /api/reservations/batch`; retain `POST /api/reservations`
+  unchanged.
+- Accept one scheduled job, a request ID, user, optional notes, and one or more
+  `{sku, quantity}` items. Reject empty lists, invalid items, and duplicate
+  SKUs.
+- A batch is all-or-nothing. Under the existing `MockDataStore` lock, validate
+  and prepare every line against local copies, then publish stock, per-item
+  reservations, and the batch idempotency result in one state assignment.
+  Failure on any line must leave the pre-operation stock, reservations, and
+  request records unchanged.
+- Success creates one reservation per item. Confirmation and release operate
+  on each reservation independently.
+- A matching retry returns the original reservation for each line and each
+  reservation's current status. Different content, item order, or reuse of
+  the request ID across the single and batch endpoints conflicts.
+- The batch endpoint is backend-only; the Angular screen and MCP
+  `reserve_part_for_job` tool remain single-part.
+
+This behavior was explicitly selected by the learner on 2026-12-02:
+additive endpoint, all-or-nothing, independent reservation lifecycle, duplicate
+SKUs rejected, backend only. Mentor approval is not claimed.

@@ -1,0 +1,16 @@
+Backend validation evidence
+==========================
+Command: Apache Maven 3.9.9, backend/pom.xml test
+Runtime: Java 17.0.21.1 (Maven downloaded temporarily; not a project dependency)
+
+Filtered verbatim Maven suite result lines from the local run; startup logs and
+local machine paths are omitted.
+
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 -- in com.serviceforge.controller.Feature3DispatchDefinitionOfDoneTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.serviceforge.controller.JobControllerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 -- in com.serviceforge.controller.Feature2RestDefinitionOfDoneTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.serviceforge.service.Feature4AvailabilityRegressionTest
+[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0 -- in com.serviceforge.service.Feature2DefinitionOfDoneTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0 -- in com.serviceforge.service.TechnicianAvailabilityServiceTest
+[INFO] Tests run: 40, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS

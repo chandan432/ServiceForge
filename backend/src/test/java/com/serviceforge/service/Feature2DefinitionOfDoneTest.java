@@ -2,7 +2,9 @@ package com.serviceforge.service;
 
 import com.serviceforge.data.MockDataStore;
 import com.serviceforge.data.MockDataStore.InventoryState;
+import com.serviceforge.dto.ReservePartItem;
 import com.serviceforge.dto.ReservePartRequest;
+import com.serviceforge.dto.ReservePartsRequest;
 import com.serviceforge.model.JobStatus;
 import com.serviceforge.model.Part;
 import com.serviceforge.model.Reservation;
@@ -18,6 +20,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -68,7 +71,8 @@ class Feature2DefinitionOfDoneTest {
                     r.requestId(), expiresAt.minus(Duration.ofMinutes(15)), expiresAt, r.notes(), r.status());
             Map<String, Reservation> reservations = new HashMap<>(state.reservations());
             reservations.put(id, adjusted);
-            store.publishInventory(new InventoryState(state.parts(), reservations, state.requests()));
+            store.publishInventory(new InventoryState(state.parts(), reservations, state.requests(),
+                    state.batchRequests()));
             return adjusted;
         }
     }
@@ -158,6 +162,72 @@ class Feature2DefinitionOfDoneTest {
         assertEquals(ReservationStatus.EXPIRED, afterExpiry.result().currentStatus());
         assertEquals(10, service.availability("FILTER-01").availableQuantity());
         assertEquals(2, service.forJob(1L).size());
+    }
+
+    @Test
+    void batchReservesDistinctPartsAtomicallyAndTracksItemLifecycles() {
+        ReservePartsRequest request = batchRequest("batch", List.of(
+                new ReservePartItem("FILTER-01", 2), new ReservePartItem("BELT-01", 1)));
+        var created = service.reserveBatch(request);
+        assertTrue(created.created());
+        assertEquals(2, created.result().reservations().size());
+        assertEquals(8, service.availability("FILTER-01").availableQuantity());
+        assertEquals(4, service.availability("BELT-01").availableQuantity());
+
+        Reservation filter = created.result().reservations().get(0).originalResult();
+        Reservation belt = created.result().reservations().get(1).originalResult();
+        assertNotEquals(filter.id(), belt.id());
+        assertFalse(service.reserveBatch(request).created());
+        error(HttpStatus.CONFLICT, () -> service.reserveBatch(batchRequest("batch", List.of(
+                new ReservePartItem("FILTER-01", 3), new ReservePartItem("BELT-01", 1)))));
+        error(HttpStatus.CONFLICT, () -> service.reserveBatch(batchRequest("batch", List.of(
+                new ReservePartItem("BELT-01", 1), new ReservePartItem("FILTER-01", 2)))));
+
+        service.release(filter.id(), "owner");
+        assertEquals(ReservationStatus.CONFIRMED, service.confirm(belt.id()).status());
+        var retry = service.reserveBatch(request);
+        assertEquals(ReservationStatus.RELEASED, retry.result().reservations().get(0).currentStatus());
+        assertEquals(ReservationStatus.CONFIRMED, retry.result().reservations().get(1).currentStatus());
+        assertEquals(10, service.availability("FILTER-01").availableQuantity());
+        assertEquals(4, service.availability("BELT-01").availableQuantity());
+    }
+
+    @Test
+    void laterBatchItemFailureDoesNotPublishAnyBatchChanges() {
+        ReservePartsRequest request = batchRequest("late-shortage", List.of(
+                new ReservePartItem("FILTER-01", 2), new ReservePartItem("VALVE-01", 1)));
+        ReservationException failure = error(HttpStatus.CONFLICT, () -> service.reserveBatch(request));
+        assertTrue(failure.getMessage().contains("VALVE-01"));
+        assertEquals(10, service.availability("FILTER-01").availableQuantity());
+        assertEquals(0, service.availability("VALVE-01").availableQuantity());
+        assertTrue(service.forJob(1L).isEmpty());
+        assertTrue(store.inventory().requests().isEmpty());
+        assertTrue(store.inventory().batchRequests().isEmpty());
+
+        error(HttpStatus.NOT_FOUND, () -> service.reserveBatch(batchRequest("late-unknown", List.of(
+                new ReservePartItem("FILTER-01", 2), new ReservePartItem("MISSING", 1)))));
+        assertEquals(10, service.availability("FILTER-01").availableQuantity());
+        assertTrue(service.forJob(1L).isEmpty());
+        assertTrue(store.inventory().requests().isEmpty());
+        assertTrue(store.inventory().batchRequests().isEmpty());
+    }
+
+    @Test
+    void batchRejectsDuplicateSkusAndRequestIdsCannotCrossEndpointTypes() {
+        error(HttpStatus.BAD_REQUEST, () -> service.reserveBatch(batchRequest("duplicate", List.of(
+                new ReservePartItem("FILTER-01", 1), new ReservePartItem("FILTER-01", 2)))));
+        var batch = service.reserveBatch(batchRequest("shared", List.of(new ReservePartItem("FILTER-01", 1))));
+        assertTrue(batch.created());
+        error(HttpStatus.CONFLICT, () -> service.reserve(request("shared", 1)));
+        service.reserve(request("single", 1));
+        error(HttpStatus.CONFLICT, () -> service.reserveBatch(batchRequest("single",
+                List.of(new ReservePartItem("BELT-01", 1)))));
+        assertEquals(8, service.availability("FILTER-01").availableQuantity());
+        assertEquals(5, service.availability("BELT-01").availableQuantity());
+    }
+
+    private ReservePartsRequest batchRequest(String id, java.util.List<ReservePartItem> items) {
+        return new ReservePartsRequest(id, 1L, items, "owner", null);
     }
 
     @Test
