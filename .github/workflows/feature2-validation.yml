@@ -43,6 +43,8 @@ jobs:
         run: node --test scripts/pipeline-wiring.test.mjs
       - name: Test pre-write secrets hook
         run: node --test .github/hooks/secrets-scan.test.mjs
+      - name: Test pipeline runner guardrails and recovery
+        run: node --test pipeline/runner/test/runner.test.mjs
       - name: Test memory pipeline (no embedding model needed)
         run: |
           pip install tiktoken==0.7.0
@@ -65,7 +67,7 @@ jobs:
             frontend/package-lock.json
             dispatcher-mcp/package-lock.json
       - name: Run backend regression suite
-        run: mvn -f backend/pom.xml test
+        run: cd backend && ./mvnw -B test
       - name: Run frontend reservation screen test
         run: |
           npm --prefix frontend ci

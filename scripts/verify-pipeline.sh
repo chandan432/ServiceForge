@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Runs every pipeline check and prints a PASS/FAIL/SKIP summary.
 # Exit 0 = all passed, 1 = a check failed, 2 = nothing failed but something was skipped.
-# Overrides: PYTHON (interpreter with memory_pipeline requirements), MVN (Maven binary).
+# Overrides: PYTHON (interpreter with memory_pipeline requirements), JAVA_HOME (Java 17).
+# Maven is not required: the backend uses the committed Maven wrapper (backend/mvnw).
 set -u
 cd "$(dirname "$0")/.."
 
-PYTHON="${PYTHON:-python3}"
-MVN="${MVN:-mvn}"
+PYTHON="${PYTHON:-$( [ -x .venv/bin/python ] && echo .venv/bin/python || echo python3 )}"
 LOGS="$(mktemp -d)"
 RESULTS=()
 FAILED=0
@@ -33,6 +33,7 @@ echo "Running pipeline checks (logs in $LOGS)..."
 
 run "pipeline wiring" node --test scripts/pipeline-wiring.test.mjs
 run "secrets hook" node --test .github/hooks/secrets-scan.test.mjs
+run "runner guardrails" node --test pipeline/runner/test/runner.test.mjs
 
 if "$PYTHON" -c "import tiktoken" >/dev/null 2>&1; then
   run "memory pipeline" env PYTHONPATH=. "$PYTHON" -m unittest memory_pipeline.test_pipeline
@@ -53,10 +54,14 @@ else
   skip "dispatcher MCP" "run: npm --prefix dispatcher-mcp ci"
 fi
 
-if command -v "$MVN" >/dev/null 2>&1; then
-  run "backend regression" "$MVN" -q -f backend/pom.xml test
+if [ -z "${JAVA_HOME:-}" ]; then
+  JDK="$(ls -d "$HOME"/.local/opt/jdk-17*/Contents/Home 2>/dev/null | head -1)"
+  [ -n "$JDK" ] && export JAVA_HOME="$JDK"
+fi
+if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+  run "backend regression" sh -c "cd backend && ./mvnw -q -B test"
 else
-  skip "backend regression" "Maven not found; install Maven 3.9+ with Java 17 (or set MVN)"
+  skip "backend regression" "Java 17 not found; set JAVA_HOME"
 fi
 
 echo

@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { CHECKLIST_IDS, validateReviewReport, validateSpec } from "../pipeline/runner/lib/validators.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = path => readFileSync(join(root, path), "utf8");
@@ -66,7 +67,9 @@ test("Copilot agents have valid frontmatter and the reviewer is read-only", () =
     assert.ok(names.has(stage), `missing agent ${stage}`);
   }
   const review = read(names.get("review-agent"));
-  assert.equal(frontmatter(names.get("review-agent")).tools.replace(/\s/g, ""), "['read','search']");
+  const reviewTools = frontmatter(names.get("review-agent")).tools.replace(/[\s\[\]']/g, "").split(",");
+  assert.deepEqual(reviewTools.filter(tool => !["read", "search"].includes(tool)),
+    ["serviceforge/get_part_stock", "serviceforge/get_technician_availability"], "reviewer may only add read-only MCP tools");
   assert.match(review, /explicitly read\s+`\.github\/instructions\/review-checklist\.instructions\.md`/);
   for (const stage of ["ba-agent", "developer-agent"]) {
     assert.match(read(names.get(stage)), /memory_pipeline\.pipeline_step retrieve --role/);
@@ -82,8 +85,7 @@ test("each prompt targets an existing custom agent with the current frontmatter 
   }
 });
 
-const checklistIds = ["AC-1", "AC-2", "AC-3", "Q-1", "Q-2", "Q-3", "S-1", "S-2", "S-3", "S-4",
-  "C-1", "C-2", "C-3", "D-1", "D-2", "D-3"];
+const checklistIds = CHECKLIST_IDS;
 
 test("review checklist has five areas, sixteen items and a profile for every reviewed feature", () => {
   const path = ".github/instructions/review-checklist.instructions.md";
@@ -99,13 +101,10 @@ test("review checklist has five areas, sixteen items and a profile for every rev
   }
 });
 
-test("saved review reports resolve every checklist item and end with a verdict", () => {
+test("saved review reports meet the review output contract", () => {
   for (const report of list("docs/reviews", ".md")) {
-    const text = read(report);
-    for (const id of checklistIds) {
-      assert.match(text, new RegExp(`\\*\\*${id} — (Pass|Fail|Needs Human Decision)`), `${report} ${id}`);
-    }
-    assert.match(text.trim().split("\n").at(-1), /Verdict: (Ship|No-Ship)/, report);
+    const result = validateReviewReport(read(report));
+    assert.deepEqual(result.errors, [], report);
   }
 });
 
@@ -120,21 +119,31 @@ test("secrets hook is registered before tool use with an existing script", () =>
   }
 });
 
-test("every feature spec follows the spec template", () => {
-  for (const spec of list("pipeline/features", ".md")) {
-    const text = read(spec);
-    for (const field of ["Status", "One-line intent", "Depends on", "In scope", "Out of scope"]) {
-      assert.match(text, new RegExp(`\\*\\*${field}\\*\\*`), `${spec} ${field}`);
+test("every feature spec meets the spec contract", () => {
+  for (const spec of list("pipeline/features", ".md")) assert.deepEqual(validateSpec(read(spec)).errors, [], spec);
+});
+
+test("runner config: every pipeline stage exists, has limits, and agent stages name real agents", () => {
+  const config = JSON.parse(read("pipeline/runner/pipeline.config.json"));
+  const agentNames = new Set(list(".github/agents", ".agent.md").map(path => frontmatter(path).name));
+  for (const [name, pipeline] of Object.entries(config.pipelines)) {
+    for (const id of pipeline.stages) {
+      const stage = config.stages[id];
+      assert.ok(stage, `${name}: unknown stage ${id}`);
+      assert.ok(stage.limits?.maxAttempts >= 1, `${id} needs maxAttempts`);
+      if (stage.type === "agent") {
+        assert.ok(agentNames.has(stage.agent), `${id}: agent ${stage.agent} not found`);
+        for (const key of ["timeoutSec", "maxTokens", "maxAiCredits", "maxModelCalls"]) assert.ok(stage.limits[key] > 0, `${id} needs ${key}`);
+        assert.ok(stage.tools.length && !stage.tools.includes("bash"), `${id} must scope tools and never get bash`);
+      }
     }
-    assert.match(text, /Definition of Done/, `${spec} Definition of Done`);
-    assert.match(text, /^## Artifacts this feature touches/m, `${spec} artifacts`);
   }
 });
 
 test("CI runs the pipeline controls and every test suite", () => {
   const workflow = read(".github/workflows/feature2-validation.yml");
-  for (const command of ["scripts/pipeline-wiring.test.mjs", ".github/hooks/secrets-scan.test.mjs",
-    "memory_pipeline.test_pipeline", "mvn -f backend/pom.xml test", "dispatcher-mcp/test/feature-4.test.mjs"]) {
+  for (const command of ["scripts/pipeline-wiring.test.mjs", ".github/hooks/secrets-scan.test.mjs", "pipeline/runner/test/runner.test.mjs",
+    "memory_pipeline.test_pipeline", "./mvnw -B test", "dispatcher-mcp/test/feature-4.test.mjs"]) {
     assert.ok(workflow.includes(command), `workflow does not run ${command}`);
   }
 });

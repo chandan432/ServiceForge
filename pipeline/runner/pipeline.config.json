@@ -1,0 +1,123 @@
+{
+  "runLimits": {
+    "maxWallClockSec": 2700,
+    "maxTotalTokens": 4000000,
+    "maxAiCredits": 600
+  },
+  "stageDefaults": {
+    "maxAttempts": 2,
+    "timeoutSec": 600
+  },
+  "features": {
+    "feature-2": {
+      "specPath": "pipeline/features/feature-2-parts-reservation.md",
+      "dodMap": "pipeline/feature2/validation-report.md",
+      "baseRevision": "ed99b54",
+      "memoryQuery": "implement and review parts reservation without changing technician scheduling buffer"
+    }
+  },
+  "stages": {
+    "preflight": {
+      "type": "preflight",
+      "needs": ["copilot", "java", "python", "node_modules"],
+      "limits": { "maxAttempts": 1, "timeoutSec": 180 }
+    },
+    "preflight-exercise": {
+      "type": "preflight",
+      "needs": ["copilot", "java"],
+      "limits": { "maxAttempts": 1, "timeoutSec": 120 }
+    },
+    "worktree": {
+      "type": "worktree",
+      "limits": { "maxAttempts": 1, "timeoutSec": 120 }
+    },
+    "memory-read-ba": {
+      "type": "memory-read", "role": "ba", "query": "{intent}",
+      "limits": { "maxAttempts": 2, "timeoutSec": 300 }
+    },
+    "memory-read-build": {
+      "type": "memory-read", "role": "developer", "query": "{memoryQuery}",
+      "limits": { "maxAttempts": 2, "timeoutSec": 300 }
+    },
+    "ba": {
+      "type": "agent", "agent": "ba-agent", "cwd": "workdir", "memory": "ba", "validate": "spec",
+      "tools": ["view", "grep", "glob", "create", "edit"],
+      "allow": ["write(pipeline/features/**)"],
+      "limits": { "maxAttempts": 2, "timeoutSec": 600, "maxTokens": 1500000, "maxAiCredits": 120, "maxModelCalls": 40 },
+      "prompt": "Develop this feature: {intent}\n\nYou are pipeline stage 1 (BA). The orchestrator already ran the memory read; do not run commands. Read every file under pipeline/features/ and pipeline/decisions/ and .claude/skills/spec-generation-skill/SKILL.md, then create exactly one new spec file pipeline/features/feature-N-<slug>.md (N = highest existing number + 1) using the template. Name a specific prior decision under Depends on. Make every Definition of Done item testable and put the Definition of Done items as a bulleted list under a '## Definition of Done' heading after the table, plus the '## Artifacts this feature touches' heading. Do not edit any other file. End with a two-line summary."
+    },
+    "spec-approval": {
+      "type": "approval",
+      "limits": { "maxAttempts": 1 }
+    },
+    "developer": {
+      "type": "agent", "agent": "developer-agent", "cwd": "workdir", "memory": "developer", "validate": "build",
+      "tools": ["view", "grep", "glob", "create", "edit"],
+      "allow": ["write(backend/src/main/**)", "write(frontend/src/**)", "write(pipeline/features/**)", "write(pipeline/decisions/**)"],
+      "limits": { "maxAttempts": 3, "timeoutSec": 1200, "maxTokens": 3000000, "maxAiCredits": 250, "maxModelCalls": 80 },
+      "prompt": "You are pipeline stage 2 (Developer). Implement the approved spec {specPath} exactly, following .claude/skills/build-code-skill/SKILL.md and every rule in pipeline/rules/. The orchestrator already ran the memory read and will compile and test your work; do not run commands and do not write tests. Change only application code under backend/src/main or frontend/src, update the spec's 'Artifacts this feature touches' list, and record any implementation decision in pipeline/decisions/{feature}-decisions.md. End with a short list of changed files."
+    },
+    "tester": {
+      "type": "agent", "agent": "tester-agent", "cwd": "workdir", "validate": "tests",
+      "tools": ["view", "grep", "glob", "create", "edit"],
+      "allow": ["write(backend/src/test/**)", "write(pipeline/qa/**)"],
+      "limits": { "maxAttempts": 3, "timeoutSec": 1200, "maxTokens": 3000000, "maxAiCredits": 250, "maxModelCalls": 80 },
+      "prompt": "You are pipeline stage 3 (Tester). Write JUnit tests under backend/src/test/java for every Definition of Done item in {specPath}; do not change production code. Then write pipeline/qa/{feature}-dod-map.md containing a table with one row per item: '| DOD-01 | `TestClass#testMethod` | ... |' numbered in spec order. The orchestrator runs the tests; do not run commands. End with the mapping summary."
+    },
+    "qa": {
+      "type": "qa",
+      "dodMap": "{dodMap}",
+      "nodeSuites": ["frontend/test/feature-2-screen.test.cjs", "dispatcher-mcp/test/feature-4.test.mjs"],
+      "limits": { "maxAttempts": 1, "timeoutSec": 900 }
+    },
+    "mcp-acceptance": {
+      "type": "mcp-acceptance", "rerunOnResume": true,
+      "limits": { "maxAttempts": 2, "timeoutSec": 420 }
+    },
+    "dependency-audit": {
+      "type": "audit",
+      "projects": ["frontend", "dispatcher-mcp"],
+      "riskAcceptance": "pipeline/risk-acceptance.md",
+      "limits": { "maxAttempts": 3, "timeoutSec": 180 }
+    },
+    "review": {
+      "type": "agent", "agent": "review-agent", "validate": "review",
+      "saveTo": "docs/reviews/{feature}-review.md",
+      "tools": ["view", "grep", "glob"],
+      "mcpTools": ["get_part_stock", "get_technician_availability"],
+      "limits": { "maxAttempts": 2, "timeoutSec": 900, "maxTokens": 2500000, "maxAiCredits": 200, "maxModelCalls": 70 },
+      "prompt": "Review {feature} as pipeline stage 4. Requirements source: {specPath} (learner-approved repository spec instead of Jira). Base revision {baseRevision}; head revision {headRevision}. The application diff is in {diffFile}. Evidence produced by this pipeline run: QA {qaEvidence}; live MCP acceptance {mcpEvidence}; dependency audit {auditEvidence}; native secrets-hook evidence {hookEvidence}. You may use the read-only serviceforge MCP tools to confirm live stock and availability. Follow your agent instructions and the checklist with the {feature} profile.\n\nOutput format (mandatory, machine-validated): exactly five sections headed '## 1. Requirements verification', '## 2. Quality audit', '## 3. Security review', '## 4. Compliance', '## 5. Design alignment'. Resolve every checklist ID as a bullet starting '- **ID — Pass.**', '- **ID — Fail.**' or '- **ID — Needs Human Decision.**' followed by evidence with file paths. AC-1 must list every Definition-of-Done item. The final line must be '**Verdict: Ship.** <justification>' or '**Verdict: No-Ship.** <justification>'. Return only the report."
+    },
+    "memory-write": {
+      "type": "memory-write",
+      "limits": { "maxAttempts": 2, "timeoutSec": 300 }
+    },
+    "ship-gate": {
+      "type": "gate",
+      "limits": { "maxAttempts": 1 }
+    },
+    "implement-exercise": {
+      "type": "agent", "agent": "isolated-reservation-implementer", "cwd": "workdir", "validate": "exercise",
+      "prepare": "remove-exercise",
+      "outputs": ["pipeline/feature2/exercise/ReservationDecision.java", "pipeline/feature2/exercise/ReservationDecisionTest.java"],
+      "tools": ["view", "grep", "glob", "create", "edit"],
+      "allow": ["write(pipeline/feature2/exercise/**)"],
+      "limits": { "maxAttempts": 3, "timeoutSec": 900, "maxTokens": 1500000, "maxAiCredits": 120, "maxModelCalls": 40 },
+      "prompt": "Implement plan task T-03's stock-decision component exactly as specified in pipeline/feature2/implementation-exercise.md. Allowed inputs: pipeline/feature-2-planning/architecture-adr.md, pipeline/feature-2-planning/implementation-plan.md (task T-03 only) and pipeline/feature2/implementation-exercise.md. Write only pipeline/feature2/exercise/ReservationDecision.java and pipeline/feature2/exercise/ReservationDecisionTest.java. Every type, method, parameter and rule must trace to those inputs; if a needed detail is missing, stop and report it instead of inventing it. The orchestrator compiles and runs the tests; do not run commands. End with a traceability list: each method -> the ADR/plan/brief line it implements."
+    }
+  },
+  "pipelines": {
+    "verify": {
+      "description": "Re-verify an implemented feature end to end: memory, QA, live MCP, audit, independent review, memory write, ship gate.",
+      "stages": ["preflight", "memory-read-build", "qa", "mcp-acceptance", "dependency-audit", "review", "memory-write", "ship-gate"]
+    },
+    "new-feature": {
+      "description": "Develop a new feature from a one-line intent in an isolated worktree, with a human spec approval.",
+      "stages": ["preflight", "worktree", "memory-read-ba", "ba", "spec-approval", "memory-read-build", "developer", "tester", "qa", "mcp-acceptance", "dependency-audit", "review", "memory-write", "ship-gate"]
+    },
+    "implementer-exercise": {
+      "description": "C homework: run the isolated implementer agent natively in a worktree and audit its output automatically.",
+      "stages": ["preflight-exercise", "worktree", "implement-exercise"]
+    }
+  }
+}
