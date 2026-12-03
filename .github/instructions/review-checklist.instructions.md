@@ -12,9 +12,10 @@ paths and line numbers. Missing evidence is not Pass. Re-check the actual
 implementation; a QA success is supporting evidence, not the review itself.
 
 The items are feature-independent. Apply them through the assigned feature's
-profile under "Feature profiles" below. If the assigned feature has no
-profile, AC-2, AC-3 and D-1 resolve to Needs Human Decision ("feature profile
-missing") until the profile is added from the approved spec and decisions.
+profile: the "Feature profiles" section below, or else the `## Review profile`
+section of the assigned spec, which the BA drafts and the human approves with
+the spec at the spec-approval gate. If neither exists, AC-2, AC-3 and D-1
+resolve to Needs Human Decision ("feature profile missing").
 
 ## 1. Requirements verification
 

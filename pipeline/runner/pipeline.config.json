@@ -44,7 +44,7 @@
       "tools": ["view", "grep", "glob", "create", "edit"],
       "allow": ["write(pipeline/features/**)"],
       "limits": { "maxAttempts": 2, "timeoutSec": 600, "maxTokens": 1500000, "maxAiCredits": 120, "maxModelCalls": 40 },
-      "prompt": "Develop this feature: {intent}\n\nYou are pipeline stage 1 (BA). The orchestrator already ran the memory read; do not run commands. Read every file under pipeline/features/ and pipeline/decisions/ and .claude/skills/spec-generation-skill/SKILL.md, then create exactly one new spec file pipeline/features/feature-N-<slug>.md (N = highest existing number + 1) using the template. Name a specific prior decision under Depends on. Make every Definition of Done item testable and put the Definition of Done items as a bulleted list under a '## Definition of Done' heading after the table, plus the '## Artifacts this feature touches' heading. Do not edit any other file. End with a two-line summary."
+      "prompt": "Develop this feature: {intent}\n\nYou are pipeline stage 1 (BA). The orchestrator already ran the memory read; do not run commands. Read every file under pipeline/features/ and pipeline/decisions/ and .claude/skills/spec-generation-skill/SKILL.md, then create exactly one new spec file pipeline/features/feature-N-<slug>.md (N = highest existing number + 1) using the template. Name a specific prior decision under Depends on. Make every Definition of Done item testable and put the Definition of Done items as a bulleted list under a '## Definition of Done' heading after the table, then a '## Review profile' section that tells the independent reviewer how to apply the generic checklist to this feature: one bullet each for AC-2 (highest-risk failure path that must not publish partial state), AC-3 (repeat/retry behaviour), Q-2, S-3, D-1 (core design decisions) and D-2 (existing contracts that must stay intact), each starting with the ID, plus the '## Artifacts this feature touches' heading. Do not edit any other file. End with a two-line summary."
     },
     "spec-approval": {
       "type": "approval",
@@ -58,7 +58,7 @@
       "prompt": "You are pipeline stage 2 (Developer). Implement the approved spec {specPath} exactly, following .claude/skills/build-code-skill/SKILL.md and every rule in pipeline/rules/. The orchestrator already ran the memory read and will compile and test your work; do not run commands and do not write tests. Change only application code under backend/src/main or frontend/src, update the spec's 'Artifacts this feature touches' list, and record any implementation decision in pipeline/decisions/{feature}-decisions.md. End with a short list of changed files."
     },
     "tester": {
-      "type": "agent", "agent": "tester-agent", "cwd": "workdir", "validate": "tests",
+      "type": "agent", "agent": "tester-agent", "cwd": "workdir", "validate": "tests", "ensureDirs": ["pipeline/qa"],
       "tools": ["view", "grep", "glob", "create", "edit"],
       "allow": ["write(backend/src/test/**)", "write(pipeline/qa/**)"],
       "limits": { "maxAttempts": 3, "timeoutSec": 1200, "maxTokens": 3000000, "maxAiCredits": 250, "maxModelCalls": 80 },
@@ -81,7 +81,7 @@
       "limits": { "maxAttempts": 3, "timeoutSec": 180 }
     },
     "review": {
-      "type": "agent", "agent": "review-agent", "validate": "review",
+      "type": "agent", "agent": "review-agent", "cwd": "workdir", "validate": "review", "readRunDir": true,
       "saveTo": "docs/reviews/{feature}-review.md",
       "tools": ["view", "grep", "glob"],
       "mcpTools": ["get_part_stock", "get_technician_availability"],

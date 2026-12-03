@@ -1,0 +1,16 @@
+PASS sufficient stock is eligible
+PASS exact stock is eligible
+PASS short stock is insufficient
+PASS zero stock is insufficient
+PASS unscheduled job
+PASS null snapshot
+PASS zero job id
+PASS negative job id
+PASS null sku
+PASS blank sku
+PASS zero quantity
+PASS negative quantity
+PASS negative stock snapshot
+PASS lookup failure propagates
+PASS job lookup failure propagates
+All tests passed

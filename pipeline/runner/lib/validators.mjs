@@ -21,7 +21,7 @@ export function countDefinitionOfDone(specText) {
   return row[1].split(/<br>|;/).map(part => part.trim()).filter(Boolean).length;
 }
 
-export function validateSpec(specText) {
+export function validateSpec(specText, { requireProfile = false } = {}) {
   const errors = [];
   if (!/^# Feature \d+ — /m.test(specText)) errors.push("title must be '# Feature N — <Name>'");
   for (const field of SPEC_FIELDS) {
@@ -36,6 +36,11 @@ export function validateSpec(specText) {
     errors.push("Definition of Done contains untestable wording (e.g. 'works correctly')");
   }
   if (!/^## Artifacts this feature touches/m.test(specText)) errors.push("missing '## Artifacts this feature touches'");
+  if (requireProfile) {
+    const profile = specText.split(/^## Review profile\s*$/m)[1]?.split(/^## /m)[0] ?? "";
+    if (!profile) errors.push("missing '## Review profile' section for the reviewer");
+    else for (const id of ["AC-2", "AC-3", "D-1", "D-2"]) if (!new RegExp(`^- \\**${id}`, "m").test(profile)) errors.push(`Review profile has no ${id} bullet`);
+  }
   return { ok: errors.length === 0, errors, dodCount: dod };
 }
 

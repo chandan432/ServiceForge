@@ -14,6 +14,9 @@ export const BASE_DENY = [
   "write(.github/**)", "write(.claude/**)", "write(pipeline/rules/**)", "write(pipeline/orchestration.md)"
 ];
 
+// Tools the secrets hook scans before they run (see .github/hooks/secrets-scan.mjs).
+const WRITE_TOOLS = new Set(["create", "edit", "str_replace_editor", "apply_patch"]);
+
 export function agentArgs({ agent, prompt, tools, allow = [], deny = [], usageFile, transcriptFile, maxAiCredits, model }) {
   const args = [
     "-p", prompt, "--agent", agent,
@@ -53,7 +56,7 @@ export async function runAgent({ bin = process.env.COPILOT_BIN || "copilot", cwd
   const usageFile = `${prefix}-usage.json`;
   const transcriptFile = `${prefix}-transcript.md`;
   writeFileSync(`${prefix}-prompt.md`, prompt);
-  const events = { modelCalls: 0, hookDenials: [], permissionDenials: [], toolCalls: [], messages: [] };
+  const events = { modelCalls: 0, hookDenials: [], permissionDenials: [], toolCalls: [], writes: [], messages: [] };
 
   const onLine = line => {
     let event;
@@ -65,7 +68,14 @@ export async function runAgent({ bin = process.env.COPILOT_BIN || "copilot", cwd
         return `model-call limit ${limits.maxModelCalls} exceeded`;
       }
     }
-    if (event.type === "tool.execution_start") events.toolCalls.push(data.toolName);
+    if (event.type === "tool.execution_start") {
+      events.toolCalls.push(data.toolName);
+      if (WRITE_TOOLS.has(data.toolName)) events.writes.push({ id: data.toolCallId, tool: data.toolName, path: data.arguments?.path ?? "" });
+    }
+    if (event.type === "tool.execution_complete") {
+      const write = events.writes.find(item => item.id === data.toolCallId);
+      if (write) write.succeeded = data.success === true;
+    }
     if (event.type === "tool.execution_complete" && data.success === false) {
       const message = data.error?.message ?? "";
       if (/preToolUse hook/i.test(message)) events.hookDenials.push(message);
@@ -88,6 +98,7 @@ export async function runAgent({ bin = process.env.COPILOT_BIN || "copilot", cwd
     finalMessage: events.messages.at(-1) ?? "",
     modelCalls: events.modelCalls,
     toolCalls: events.toolCalls,
+    writes: events.writes,
     hookDenials: events.hookDenials,
     permissionDenials: events.permissionDenials,
     usage: summarizeUsage(usage),

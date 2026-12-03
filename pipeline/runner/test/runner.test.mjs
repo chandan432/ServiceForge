@@ -206,3 +206,10 @@ test("a stage whose own tooling is missing fails fast instead of retrying the ag
   await assert.rejects(implementations.qa({ stage: { nodeSuites: [] }, stageDir: dir, context: { repoRoot: dir, workdir: dir, specPath: "x" } }),
     error => error.kind === "fatal" && /cannot run \.\/mvnw/.test(error.message));
 });
+
+test("new specs must carry a review profile for the reviewer", () => {
+  const base = "# Feature 5 — X\n\n| **Status** | x |\n| **One-line intent** | x |\n| **Depends on** | Feature 2 decision \"Local API contract\" |\n| **In scope** | x |\n| **Out of scope** | x |\n\n## Definition of Done\n\n- returns 400 for threshold -1\n\n## Artifacts this feature touches\n";
+  assert.match(validateSpec(base, { requireProfile: true }).errors.join(), /missing '## Review profile'/);
+  const withProfile = base.replace("## Artifacts", "## Review profile\n\n- **AC-2:** a\n- **AC-3:** b\n- **D-1:** c\n- **D-2:** d\n\n## Artifacts");
+  assert.deepEqual(validateSpec(withProfile, { requireProfile: true }).errors, []);
+});

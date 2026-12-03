@@ -3,6 +3,7 @@
 //   node pipeline/runner/run.mjs --pipeline verify --feature feature-2
 //   node pipeline/runner/run.mjs --pipeline new-feature --intent "warn when stock is low"
 //   node pipeline/runner/run.mjs --resume <run-id> --approve spec-approval
+//   node pipeline/runner/run.mjs --resume <run-id> --rerun review
 //   node pipeline/runner/run.mjs --pipeline implementer-exercise
 // Exit codes: 0 completed, 1 failed, 3 stopped for a human (gate, limit, approval).
 import { existsSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -21,6 +22,7 @@ const config = { ...JSON.parse(readFileSync(configPath, "utf8")), path: configPa
 const { values } = parseArgs({ options: {
   pipeline: { type: "string" }, feature: { type: "string" }, intent: { type: "string" },
   resume: { type: "string" }, approve: { type: "string", multiple: true }, list: { type: "boolean" },
+  rerun: { type: "string" },
   "runs-dir": { type: "string" }
 } });
 
@@ -65,6 +67,12 @@ const context = {
   approvals: [...(previous?.context?.approvals ?? []), ...(values.approve ?? [])]
 };
 if (values.approve?.length && previous) previous.context.approvals = context.approvals;
+if (values.rerun && previous) {
+  // Human-requested re-execution: the named stage and every later stage run again.
+  const from = pipeline.stages.indexOf(values.rerun);
+  if (from < 0) { console.error(`Stage ${values.rerun} is not in pipeline ${pipeline.name}`); process.exit(1); }
+  for (const id of pipeline.stages.slice(from)) if (previous.stages[id]) previous.stages[id].status = "pending";
+}
 if (previous) writeFileSync(join(runDir, "state.json"), JSON.stringify(previous, null, 2));
 
 console.log(`Run ${runId} — ${pipeline.name}: ${pipeline.stages.join(" -> ")}`);

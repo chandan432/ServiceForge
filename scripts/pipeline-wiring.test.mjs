@@ -135,6 +135,7 @@ test("runner config: every pipeline stage exists, has limits, and agent stages n
         assert.ok(agentNames.has(stage.agent), `${id}: agent ${stage.agent} not found`);
         for (const key of ["timeoutSec", "maxTokens", "maxAiCredits", "maxModelCalls"]) assert.ok(stage.limits[key] > 0, `${id} needs ${key}`);
         assert.ok(stage.tools.length && !stage.tools.includes("bash"), `${id} must scope tools and never get bash`);
+        if (stage.readRunDir) assert.ok(!stage.tools.some(tool => ["create", "edit"].includes(tool)), `${id}: run-folder access is for read-only agents`);
       }
     }
   }
