@@ -83,3 +83,25 @@ The injected block contains the travel-buffer decision and the overlap lesson. I
 - A failed write was tested through two retries. The demo did not fill the
   100-event queue, and permitted cross-branch reads were not exercised.
 - Feature 2 business questions, including retry status after release or expiry, remain unresolved and were not implemented.
+
+## Addendum — pipeline integration (C2 follow-up)
+
+- `memory_pipeline/pipeline_step.py` exposes the read and write paths as a
+  stage command (`retrieve --role ba|developer|tester|reviewer`, `remember`).
+  `pipeline/orchestration.md` runs it before the BA and Developer stages and
+  after an approved review. It is invoked by agents or the orchestrator as a
+  command; it is still not an automatic IDE hook.
+- Exit codes are fail-closed: 2 for STOP (nothing injected or stored) and 3 for
+  an unavailable model or corrupt store. `remember` refuses a source path that
+  does not exist and defaults provenance to the current Git branch and HEAD.
+- Permitted cross-branch recall is now exercised: `--allow-source
+  branch@revision` admits records from another branch; without it they are
+  excluded (unit-tested with the deterministic test embedder).
+- Defect fixed: the recorded model revision appended model-card metadata that
+  newer, unpinned `transformers` releases populate. A fresh install therefore
+  computed a different revision and every retrieval stopped with "revision
+  mismatch". The identity is now model name plus `sentence-transformers`
+  version only, matching the committed store; a regression test covers it.
+  Re-run against the committed store with the real model: the developer stage
+  selected the travel-buffer decision and the overlap lesson (152 tokens) and
+  the BA stage added the proposed expiry (212 tokens, as in the original run).

@@ -20,6 +20,19 @@ Invoke them the way you'd invoke any Claude Code subagent, e.g.:
   per pipeline/orchestration.md — not write code directly.
 ```
 
+When the same work is invoked from GitHub Copilot, use the native wrappers under
+`.github/agents/` and `.github/prompts/`. Do not change the BA, Developer, or
+Tester responsibilities based on the host.
+
+The pipeline also has a memory read before BA and Developer, an independent
+review after QA, and an approved-decision memory write before the PR (see
+`pipeline/orchestration.md`). Claude's BA has no shell tool, so run
+`python -m memory_pipeline.pipeline_step retrieve ...` as the orchestrator and
+pass the block. The reviewer is Copilot-native
+(`.github/agents/review-agent.agent.md`); a Claude read-only subagent following
+it as plain markdown must say it is not the native reviewer. The Copilot
+secrets hook does not run in Claude Code.
+
 ## Skills
 
 Skills live under `.claude/skills/<skill-name>/SKILL.md` (standard Claude Agent Skills format) and are loaded automatically when relevant:

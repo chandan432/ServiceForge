@@ -11,3 +11,11 @@ frontend/.angular/
 .DS_Store
 *.log
 Session-A2.pptx
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Local training materials (slides, handouts); kept out of the repository
+training/

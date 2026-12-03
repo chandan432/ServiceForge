@@ -6,19 +6,48 @@ on:
       - "backend/**"
       - "frontend/**"
       - "dispatcher-mcp/**"
-      - "pipeline/feature2/**"
-      - ".github/agents/qa-agent.agent.md"
-      - ".github/workflows/feature2-validation.yml"
+      - "memory_pipeline/**"
+      - "pipeline/**"
+      - "docs/**"
+      - "scripts/**"
+      - ".github/**"
+      - "AGENTS.md"
+      - "CLAUDE.md"
+      - "README.md"
   push:
     paths:
       - "backend/**"
       - "frontend/**"
       - "dispatcher-mcp/**"
-      - "pipeline/feature2/**"
-      - ".github/agents/qa-agent.agent.md"
-      - ".github/workflows/feature2-validation.yml"
+      - "memory_pipeline/**"
+      - "pipeline/**"
+      - "docs/**"
+      - "scripts/**"
+      - ".github/**"
+      - "AGENTS.md"
+      - "CLAUDE.md"
+      - "README.md"
 
 jobs:
+  pipeline-controls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check pipeline wiring
+        run: node --test scripts/pipeline-wiring.test.mjs
+      - name: Test pre-write secrets hook
+        run: node --test .github/hooks/secrets-scan.test.mjs
+      - name: Test memory pipeline (no embedding model needed)
+        run: |
+          pip install tiktoken==0.7.0
+          PYTHONPATH=. python -m unittest memory_pipeline.test_pipeline
+
   feature2:
     runs-on: ubuntu-latest
     steps:
