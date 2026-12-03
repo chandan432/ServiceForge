@@ -1,0 +1,170 @@
+{
+  "backend": {
+    "tests": 40,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "exitCode": 0
+  },
+  "nodeSuites": [
+    {
+      "suite": "frontend/test/feature-2-screen.test.cjs",
+      "code": 0
+    },
+    {
+      "suite": "dispatcher-mcp/test/feature-4.test.mjs",
+      "code": 0
+    }
+  ],
+  "dodItems": 20,
+  "traceability": [
+    {
+      "id": "DOD-01",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#sufficientAndExactStockReserveRequestedQuantity"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-02",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#catalogueAndJobReservationsUseSameStore"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-03",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#insufficientAndZeroStockDoNotCreateReservationsOrBackorders"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-04",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#invalidUnknownAndUnscheduledRequestsAreRejected"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-05",
+      "refs": [
+        "Feature2RestDefinitionOfDoneTest#apiErrorsForInvalidUnknownAndInsufficientRequests"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-06",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#requestIdsDistinguishRetriesFromNewAndChangedRequests"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-07",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#retriesReturnOriginalAndCurrentStatusAfterReleaseAndExpiry"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-08",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#simultaneousLastUnitRequestsHaveExactlyOneWinner"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-09",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#confirmationRequiresCriticSuccess"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-10",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#repeatConfirmationSkipsCriticAndReleasedOrExpiredCannotBeConfirmed",
+        "Feature2DefinitionOfDoneTest#expiryBoundaryAndCriticCrossingBoundaryDoNotFinalize"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-11",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#releaseRestoresStockOnlyOnce"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-12",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#onlyOwnerOrMockDispatcherOrAdminMayRelease"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-13",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#fifteenMinuteHoldsExpireBeforeEveryStockOperationAndOnlyOnce",
+        "Feature2DefinitionOfDoneTest#expiryBoundaryAndCriticCrossingBoundaryDoNotFinalize"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-14",
+      "refs": [
+        "screen delegates stock, reserve, confirm and release; displays unavailable and critic failure",
+        "frontend/test/feature-2-screen.test.cjs"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-15",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#jobNotesAreDataAndCannotBypassRules"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-16",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#scheduledJobCanCheckStockReserveAndPassCriticConfirmation",
+        "Feature2DefinitionOfDoneTest#reservationServiceDoesNotDependOnSchedulingBuffer",
+        "Feature2DefinitionOfDoneTest#existingBookingOverlapAndFortyFiveMinuteBufferRemainUnchanged"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-17",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#laterBatchItemFailureDoesNotPublishAnyBatchChanges",
+        "Feature2RestDefinitionOfDoneTest#batchEndpointReturnsAllReservationsAndDoesNotPartiallyMutateOnFailure"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-18",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#batchRejectsDuplicateSkusAndRequestIdsCannotCrossEndpointTypes",
+        "Feature2RestDefinitionOfDoneTest#batchEndpointRejectsMalformedAndDuplicateSkuItems"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-19",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#batchReservesDistinctPartsAtomicallyAndTracksItemLifecycles"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-20",
+      "refs": [
+        "Feature2DefinitionOfDoneTest#batchReservesDistinctPartsAtomicallyAndTracksItemLifecycles"
+      ],
+      "status": "pass"
+    }
+  ],
+  "problems": []
+}

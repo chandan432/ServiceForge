@@ -42,6 +42,7 @@ For a guided tour of every stage and its evidence, start at [`docs/README.md`](d
 | Project memory (JIT read / approved write) | `memory_pipeline/` — stage CLI `memory_pipeline/pipeline_step.py` |
 | Dispatcher MCP server (Feature 4) | `dispatcher-mcp/` |
 | One-command pipeline verification | `scripts/verify-pipeline.sh` |
+| Automated runner (limits, recovery, hosts, reports) | `pipeline/runner/run.mjs`; curated run evidence in `docs/evidence/` |
 | Feature specifications (one file per feature — see the [feature-spec convention](pipeline/features/feature-1-technician-availability.md)) | `pipeline/features/feature-N-<slug>.md` |
 | Decisions made while building a feature (what later features must remember) | `pipeline/decisions/feature-N-decisions.md` |
 | Project-wide rules | `pipeline/rules/*.md` — currently includes `no-overlap-booking.md` |

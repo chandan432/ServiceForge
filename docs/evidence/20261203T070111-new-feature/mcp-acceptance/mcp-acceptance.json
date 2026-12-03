@@ -1,0 +1,50 @@
+{
+  "checks": [
+    {
+      "name": "discovers exactly the three dispatcher tools",
+      "pass": true,
+      "detail": "get_part_stock, get_technician_availability, reserve_part_for_job"
+    },
+    {
+      "name": "reserve tool is declared as a write (not read-only)",
+      "pass": true,
+      "detail": "readOnlyHint=false"
+    },
+    {
+      "name": "availability reads live schedule",
+      "pass": true,
+      "detail": "technician 1 available=true"
+    },
+    {
+      "name": "stock read returns a positive quantity",
+      "pass": true,
+      "detail": "BELT-01=5"
+    },
+    {
+      "name": "reservation is created and HELD",
+      "pass": true,
+      "detail": "created=true status=HELD"
+    },
+    {
+      "name": "stock decreases by the reserved quantity",
+      "pass": true,
+      "detail": "5 -> 4"
+    },
+    {
+      "name": "same requestId retry is idempotent",
+      "pass": true,
+      "detail": "created=false stock=4"
+    },
+    {
+      "name": "zero-stock part is refused with 409",
+      "pass": true,
+      "detail": "isError=true status=409"
+    },
+    {
+      "name": "invalid quantity is rejected before the backend",
+      "pass": true,
+      "detail": "isError=true"
+    }
+  ],
+  "ok": true
+}

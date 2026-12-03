@@ -33,7 +33,7 @@ echo "Running pipeline checks (logs in $LOGS)..."
 
 run "pipeline wiring" node --test scripts/pipeline-wiring.test.mjs
 run "secrets hook" node --test .github/hooks/secrets-scan.test.mjs
-run "runner guardrails" node --test pipeline/runner/test/runner.test.mjs
+run "runner guardrails" node --test pipeline/runner/test/runner.test.mjs pipeline/runner/test/hosts.test.mjs pipeline/runner/test/stages.test.mjs pipeline/runner/test/attestation.test.mjs pipeline/runner/test/evidence.test.mjs
 
 if "$PYTHON" -c "import tiktoken" >/dev/null 2>&1; then
   run "memory pipeline" env PYTHONPATH=. "$PYTHON" -m unittest memory_pipeline.test_pipeline

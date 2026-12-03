@@ -213,3 +213,11 @@ test("new specs must carry a review profile for the reviewer", () => {
   const withProfile = base.replace("## Artifacts", "## Review profile\n\n- **AC-2:** a\n- **AC-3:** b\n- **D-1:** c\n- **D-2:** d\n\n## Artifacts");
   assert.deepEqual(validateSpec(withProfile, { requireProfile: true }).errors, []);
 });
+
+test("a whole test class can satisfy a regression DoD item only if it ran without failures", () => {
+  const surefire = { passed: new Set(["JobControllerTest#books", "OtherTest#a"]), failed: new Set(["OtherTest#b"]) };
+  const ok = validateTraceability({ dodCount: 1, mapText: "| DOD-01 | `JobControllerTest` |", surefire, repoRoot: "." });
+  assert.equal(ok.ok, true);
+  const bad = validateTraceability({ dodCount: 2, mapText: "| DOD-01 | `OtherTest` |\n| DOD-02 | `MissingTest` |", surefire, repoRoot: "." });
+  assert.deepEqual(bad.errors, ["DOD-01: OtherTest has failing tests", "DOD-02: MissingTest did not run"]);
+});

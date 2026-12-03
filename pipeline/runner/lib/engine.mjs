@@ -16,7 +16,7 @@ export class StageError extends Error {
   }
 }
 
-const zeroUsage = () => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, uncachedInput: 0, total: 0, aiCredits: 0, requests: 0 });
+const zeroUsage = () => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, uncachedInput: 0, total: 0, aiCredits: 0, costUsd: 0, requests: 0 });
 function addUsage(target, usage = {}) {
   for (const key of Object.keys(target)) target[key] = Number((target[key] + (usage[key] ?? 0)).toFixed(3));
 }
@@ -33,7 +33,7 @@ function saveState(runDir, state) {
 export async function runPipeline({ runDir, runId, pipeline, stages, implementations, config, context, sleep, now = () => Date.now(), log = console.log }) {
   mkdirSync(runDir, { recursive: true });
   const state = loadState(runDir) ?? {
-    runId, pipeline: pipeline.name, startedAt: new Date(now()).toISOString(), status: "running",
+    runId, pipeline: pipeline.name, host: context.host ?? "copilot", startedAt: new Date(now()).toISOString(), status: "running",
     stages: {}, usage: zeroUsage(), elapsedMs: 0, escalation: null, context: {}
   };
   state.status = "running";
@@ -51,6 +51,7 @@ export async function runPipeline({ runDir, runId, pipeline, stages, implementat
     if (limits.maxWallClockSec && elapsed > limits.maxWallClockSec * 1000) return `run time limit ${limits.maxWallClockSec}s reached before ${stageId}`;
     if (limits.maxTotalTokens && state.usage.total > limits.maxTotalTokens) return `run token limit ${limits.maxTotalTokens} exceeded (${state.usage.total})`;
     if (limits.maxAiCredits && state.usage.aiCredits > limits.maxAiCredits) return `run AI-credit limit ${limits.maxAiCredits} exceeded (${state.usage.aiCredits})`;
+    if (limits.maxCostUsd && state.usage.costUsd > limits.maxCostUsd) return `run cost limit $${limits.maxCostUsd} exceeded ($${state.usage.costUsd})`;
     return "";
   };
 
@@ -91,6 +92,9 @@ export async function runPipeline({ runDir, runId, pipeline, stages, implementat
           addUsage(state.usage, result.usage);
           if (stageLimits.maxTokens && (result.usage?.total ?? 0) > stageLimits.maxTokens) {
             throw new StageError("limit", `stage token limit ${stageLimits.maxTokens} exceeded (${result.usage.total})`);
+          }
+          if (stageLimits.maxCostUsd && (result.usage?.costUsd ?? 0) > stageLimits.maxCostUsd) {
+            throw new StageError("limit", `stage cost limit $${stageLimits.maxCostUsd} exceeded ($${result.usage.costUsd})`);
           }
           entry.outcome = result.status ?? "passed";
           record.status = result.status ?? "passed";
@@ -144,7 +148,9 @@ function nextStep(error, runId, config) {
   switch (error.kind) {
     case "approval": return `Review the artifact, then approve: ${resume} --approve ${error.stageId}`;
     case "gate": return `A human decides: fix the findings and rerun, or record an explicit risk acceptance. Rerun the gate with ${resume} after changes.`;
-    case "limit": return `Inspect usage in this run's report; raise the limit in ${config.path} only with a reason, then ${resume}.`;
+    case "limit":
+      if (/quota|billing/i.test(error.message)) return `The agent host account has no quota left. A human restores quota or signs in to another host (--host copilot|claude is fixed per run, so start a new run, or resume this one after quota returns): ${resume}.`;
+      return `Inspect usage in this run's report; raise the limit in ${config.path} only with a reason, then ${resume}.`;
     case "invalid-output": return `The agent could not meet the output contract after its retries; inspect the attempt transcripts, then ${resume}.`;
     default: return `Fix the cause shown in the stage log, then ${resume} (completed stages are skipped).`;
   }

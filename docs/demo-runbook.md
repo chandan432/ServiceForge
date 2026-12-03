@@ -1,5 +1,7 @@
 # End-to-end pipeline demo runbook
 
+The 15-minute version is [demo-15min.md](demo-15min.md). This is the longer, manual walkthrough.
+
 A 30–40 minute script for demonstrating the pipeline. Each step says what to
 show, the exact command, and the expected result. Commands run from the
 repository root. For the stage map and module index, see [README.md](README.md).

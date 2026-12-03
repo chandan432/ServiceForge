@@ -118,6 +118,11 @@ export function validateTraceability({ dodCount, mapText, surefire, repoRoot }) 
         else if (!surefire.passed.has(ref)) problems.push(`${ref} did not run`);
       } else if (/[\\/]/.test(ref) && /\.\w+$/.test(ref)) {
         if (!existsSync(join(repoRoot, ref))) problems.push(`${ref} does not exist`);
+      } else if (/^[A-Z]\w*Test$/.test(ref)) {
+        // A whole test class: it must have run, and none of its tests may fail.
+        const prefix = `${ref}#`;
+        if ([...surefire.failed].some(id => id.startsWith(prefix))) problems.push(`${ref} has failing tests`);
+        else if (![...surefire.passed].some(id => id.startsWith(prefix))) problems.push(`${ref} did not run`);
       } else if (!surefire.passed.has(`node:${ref}`)) problems.push(`node test '${ref}' did not pass`);
     }
     if (problems.length) errors.push(`${id}: ${problems.join("; ")}`);

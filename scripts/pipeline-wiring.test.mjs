@@ -133,7 +133,7 @@ test("runner config: every pipeline stage exists, has limits, and agent stages n
       assert.ok(stage.limits?.maxAttempts >= 1, `${id} needs maxAttempts`);
       if (stage.type === "agent") {
         assert.ok(agentNames.has(stage.agent), `${id}: agent ${stage.agent} not found`);
-        for (const key of ["timeoutSec", "maxTokens", "maxAiCredits", "maxModelCalls"]) assert.ok(stage.limits[key] > 0, `${id} needs ${key}`);
+        for (const key of ["timeoutSec", "maxTokens", "maxAiCredits", "maxCostUsd", "maxModelCalls"]) assert.ok(stage.limits[key] > 0, `${id} needs ${key}`);
         assert.ok(stage.tools.length && !stage.tools.includes("bash"), `${id} must scope tools and never get bash`);
         if (stage.readRunDir) assert.ok(!stage.tools.some(tool => ["create", "edit"].includes(tool)), `${id}: run-folder access is for read-only agents`);
       }
@@ -143,8 +143,27 @@ test("runner config: every pipeline stage exists, has limits, and agent stages n
 
 test("CI runs the pipeline controls and every test suite", () => {
   const workflow = read(".github/workflows/feature2-validation.yml");
-  for (const command of ["scripts/pipeline-wiring.test.mjs", ".github/hooks/secrets-scan.test.mjs", "pipeline/runner/test/runner.test.mjs",
+  for (const command of ["scripts/pipeline-wiring.test.mjs", ".github/hooks/secrets-scan.test.mjs", "pipeline/runner/test/runner.test.mjs", "pipeline/runner/test/hosts.test.mjs", "pipeline/runner/test/stages.test.mjs",
+    "pipeline/runner/test/attestation.test.mjs", "pipeline/runner/test/evidence.test.mjs",
     "memory_pipeline.test_pipeline", "./mvnw -B test", "dispatcher-mcp/test/feature-4.test.mjs"]) {
     assert.ok(workflow.includes(command), `workflow does not run ${command}`);
   }
+});
+
+test("every committed memory record cites a source and evidence that exist in the repository", () => {
+  const store = JSON.parse(read("memory_pipeline/memory_store.json"));
+  assert.ok(store.records.length > 0);
+  const problems = [];
+  for (const record of store.records) {
+    for (const field of ["source_path", "evidence_ref"]) {
+      const path = record[field];
+      if (!path) continue;
+      if (path.startsWith(".pipeline-runs/")) problems.push(`${record.id}: ${field} cites an ignored run folder (${path})`);
+      else if (!existsSync(join(root, path))) problems.push(`${record.id}: ${field} ${path} does not exist`);
+    }
+    if (record.status === "active" && record.type_tag === "lesson" && !record.evidence_ref && !record.approval_ref) {
+      problems.push(`${record.id}: an active lesson needs evidence or an approval reference`);
+    }
+  }
+  assert.deepEqual(problems, []);
 });

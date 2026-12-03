@@ -1,21 +1,14 @@
-// Runs one custom agent non-interactively through GitHub Copilot CLI and returns
-// its final answer plus exact token/credit usage. Guardrails enforced here:
-// stage-scoped tool list (fewer prompt tokens), explicit allow/deny permission
-// rules, native AI-credit cap, live model-call cap, and the stage time limit.
+// Runs one custom agent non-interactively through an agent host and returns its
+// final answer plus token/credit usage. Hosts: "copilot" (GitHub Copilot CLI, the
+// default) and "claude" (Claude Code, see hosts/claude.mjs). Guardrails: stage-scoped
+// tool list, explicit allow/deny rules, usage caps, live model-call cap, time limit.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runCommand } from "./process.mjs";
+import { BASE_DENY, WRITE_TOOLS } from "./hosts/policy.mjs";
+import { runClaude } from "./hosts/claude.mjs";
 
-// Applied to every agent stage: agents may not push, rewrite history, delete
-// trees, reach the network, or edit their own instructions, agents and hooks.
-export const BASE_DENY = [
-  "shell(git push)", "shell(git reset)", "shell(git checkout)", "shell(git clean)",
-  "shell(rm)", "shell(curl)", "shell(wget)", "shell(sudo)",
-  "write(.github/**)", "write(.claude/**)", "write(pipeline/rules/**)", "write(pipeline/orchestration.md)"
-];
-
-// Tools the secrets hook scans before they run (see .github/hooks/secrets-scan.mjs).
-const WRITE_TOOLS = new Set(["create", "edit", "str_replace_editor", "apply_patch"]);
+export { BASE_DENY };
 
 export function agentArgs({ agent, prompt, tools, allow = [], deny = [], usageFile, transcriptFile, maxAiCredits, model }) {
   const args = [
@@ -46,17 +39,31 @@ export function summarizeUsage(usage) {
     // Input tokens not served from the prompt cache: the part that actually grows cost.
     uncachedInput: Math.max(0, totals.input - totals.cacheRead),
     aiCredits: Number(((usage?.totalNanoAiu ?? 0) / 1e9).toFixed(3)),
-    lastCallInputTokens: usage?.lastCallInputTokens ?? 0
+    lastCallInputTokens: usage?.lastCallInputTokens ?? 0,
+    costUsd: 0
   };
 }
 
-export async function runAgent({ bin = process.env.COPILOT_BIN || "copilot", cwd, stageDir, attempt, agent, prompt,
-  tools, allow, deny, limits = {}, model, extraArgs = [] }) {
+export async function runAgent({ host = "copilot", bin, ...options }) {
+  if (host === "claude") return runClaude({ bin: bin || process.env.CLAUDE_BIN || "claude", ...options });
+  if (host !== "copilot") throw new Error(`unknown agent host '${host}' (use copilot or claude)`);
+  return runCopilot({ bin: bin || process.env.COPILOT_BIN || "copilot", ...options });
+}
+
+async function runCopilot({ bin, cwd, stageDir, attempt, agent, prompt,
+  tools, allow = [], deny = [], limits = {}, model, extraArgs = [], mcp = null, readDirs = [] }) {
+  if (mcp) {
+    tools = [...tools, ...(mcp.readTools ?? []).map(tool => `serviceforge-${tool}`)];
+    allow = [...allow, ...(mcp.readTools ?? []).map(tool => `serviceforge(${tool})`)];
+    deny = [...deny, ...(mcp.denyTools ?? []).map(tool => `serviceforge(${tool})`)];
+    if (mcp.configPath) extraArgs = [...extraArgs, "--additional-mcp-config", `@${mcp.configPath}`];
+  }
+  for (const dir of readDirs) extraArgs = [...extraArgs, "--add-dir", dir];
   const prefix = join(stageDir, `attempt-${attempt}`);
   const usageFile = `${prefix}-usage.json`;
   const transcriptFile = `${prefix}-transcript.md`;
   writeFileSync(`${prefix}-prompt.md`, prompt);
-  const events = { modelCalls: 0, hookDenials: [], permissionDenials: [], toolCalls: [], writes: [], messages: [] };
+  const events = { modelCalls: 0, hookDenials: [], permissionDenials: [], toolCalls: [], writes: [], messages: [], sessionErrors: [] };
 
   const onLine = line => {
     let event;
@@ -70,7 +77,7 @@ export async function runAgent({ bin = process.env.COPILOT_BIN || "copilot", cwd
     }
     if (event.type === "tool.execution_start") {
       events.toolCalls.push(data.toolName);
-      if (WRITE_TOOLS.has(data.toolName)) events.writes.push({ id: data.toolCallId, tool: data.toolName, path: data.arguments?.path ?? "" });
+      if (WRITE_TOOLS.has(data.toolName)) events.writes.push({ id: data.toolCallId, tool: data.toolName, path: data.arguments?.path ?? "", args: data.arguments ?? {} });
     }
     if (event.type === "tool.execution_complete") {
       const write = events.writes.find(item => item.id === data.toolCallId);
@@ -82,6 +89,7 @@ export async function runAgent({ bin = process.env.COPILOT_BIN || "copilot", cwd
       else if (data.error?.code === "denied") events.permissionDenials.push(message);
     }
     if (event.type === "assistant.message" && data.content) events.messages.push(data.content);
+    if (event.type === "session.error") events.sessionErrors.push({ type: data.errorType ?? "", code: data.errorCode ?? "", status: data.statusCode ?? 0, message: data.message ?? "" });
     return "";
   };
 
@@ -91,10 +99,14 @@ export async function runAgent({ bin = process.env.COPILOT_BIN || "copilot", cwd
 
   const usage = existsSync(usageFile) ? JSON.parse(readFileSync(usageFile, "utf8")) : null;
   return {
+    host: "copilot",
     exitCode: result.code,
     killedReason: result.killedReason,
     spawnError: result.spawnError ?? false,
-    errorTail: result.code === 0 ? "" : result.tail.slice(-1500),
+    errorTail: result.code === 0 ? "" : (events.sessionErrors.length
+      ? events.sessionErrors.map(error => `${error.type || "error"} ${error.status || ""} ${error.code}: ${error.message}`.replace(/\s+/g, " ")).join("\n")
+      : result.tail.slice(-1500)),
+    sessionErrors: events.sessionErrors,
     finalMessage: events.messages.at(-1) ?? "",
     modelCalls: events.modelCalls,
     toolCalls: events.toolCalls,
@@ -103,6 +115,9 @@ export async function runAgent({ bin = process.env.COPILOT_BIN || "copilot", cwd
     permissionDenials: events.permissionDenials,
     usage: summarizeUsage(usage),
     usageReported: Boolean(usage),
+    costUsd: 0,
+    costReported: false,
+    nonNativeRole: false,
     transcript: existsSync(transcriptFile) ? transcriptFile : ""
   };
 }

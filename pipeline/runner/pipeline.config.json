@@ -2,7 +2,13 @@
   "runLimits": {
     "maxWallClockSec": 2700,
     "maxTotalTokens": 4000000,
-    "maxAiCredits": 600
+    "maxAiCredits": 600,
+    "maxCostUsd": 25
+  },
+  "hosts": {
+    "_note": "copilot meters in AI credits; claude meters in USD (maxCostUsd). The claude limits are conservative first-run defaults, not measured values: tune them from the first live report.",
+    "copilot": { "bin": "copilot", "env": "COPILOT_BIN" },
+    "claude": { "bin": "claude", "env": "CLAUDE_BIN" }
   },
   "stageDefaults": {
     "maxAttempts": 2,
@@ -43,7 +49,7 @@
       "type": "agent", "agent": "ba-agent", "cwd": "workdir", "memory": "ba", "validate": "spec",
       "tools": ["view", "grep", "glob", "create", "edit"],
       "allow": ["write(pipeline/features/**)"],
-      "limits": { "maxAttempts": 2, "timeoutSec": 600, "maxTokens": 1500000, "maxAiCredits": 120, "maxModelCalls": 40 },
+      "limits": { "maxAttempts": 2, "timeoutSec": 600, "maxTokens": 1500000, "maxAiCredits": 120, "maxModelCalls": 40, "maxCostUsd": 2 },
       "prompt": "Develop this feature: {intent}\n\nYou are pipeline stage 1 (BA). The orchestrator already ran the memory read; do not run commands. Read every file under pipeline/features/ and pipeline/decisions/ and .claude/skills/spec-generation-skill/SKILL.md, then create exactly one new spec file pipeline/features/feature-N-<slug>.md (N = highest existing number + 1) using the template. Name a specific prior decision under Depends on. Make every Definition of Done item testable and put the Definition of Done items as a bulleted list under a '## Definition of Done' heading after the table, then a '## Review profile' section that tells the independent reviewer how to apply the generic checklist to this feature: one bullet each for AC-2 (highest-risk failure path that must not publish partial state), AC-3 (repeat/retry behaviour), Q-2, S-3, D-1 (core design decisions) and D-2 (existing contracts that must stay intact), each starting with the ID, plus the '## Artifacts this feature touches' heading. Do not edit any other file. End with a two-line summary."
     },
     "spec-approval": {
@@ -54,14 +60,14 @@
       "type": "agent", "agent": "developer-agent", "cwd": "workdir", "memory": "developer", "validate": "build",
       "tools": ["view", "grep", "glob", "create", "edit"],
       "allow": ["write(backend/src/main/**)", "write(frontend/src/**)", "write(pipeline/features/**)", "write(pipeline/decisions/**)"],
-      "limits": { "maxAttempts": 3, "timeoutSec": 1200, "maxTokens": 3000000, "maxAiCredits": 250, "maxModelCalls": 80 },
+      "limits": { "maxAttempts": 3, "timeoutSec": 1200, "maxTokens": 3000000, "maxAiCredits": 250, "maxModelCalls": 80, "maxCostUsd": 6 },
       "prompt": "You are pipeline stage 2 (Developer). Implement the approved spec {specPath} exactly, following .claude/skills/build-code-skill/SKILL.md and every rule in pipeline/rules/. The orchestrator already ran the memory read and will compile and test your work; do not run commands and do not write tests. Change only application code under backend/src/main or frontend/src, update the spec's 'Artifacts this feature touches' list, and record any implementation decision in pipeline/decisions/{feature}-decisions.md. End with a short list of changed files."
     },
     "tester": {
       "type": "agent", "agent": "tester-agent", "cwd": "workdir", "validate": "tests", "ensureDirs": ["pipeline/qa"],
       "tools": ["view", "grep", "glob", "create", "edit"],
       "allow": ["write(backend/src/test/**)", "write(pipeline/qa/**)"],
-      "limits": { "maxAttempts": 3, "timeoutSec": 1200, "maxTokens": 3000000, "maxAiCredits": 250, "maxModelCalls": 80 },
+      "limits": { "maxAttempts": 3, "timeoutSec": 1200, "maxTokens": 3000000, "maxAiCredits": 250, "maxModelCalls": 80, "maxCostUsd": 6 },
       "prompt": "You are pipeline stage 3 (Tester). Write JUnit tests under backend/src/test/java for every Definition of Done item in {specPath}; do not change production code. Then write pipeline/qa/{feature}-dod-map.md containing a table with one row per item: '| DOD-01 | `TestClass#testMethod` | ... |' numbered in spec order. The orchestrator runs the tests; do not run commands. End with the mapping summary."
     },
     "qa": {
@@ -85,8 +91,8 @@
       "saveTo": "docs/reviews/{feature}-review.md",
       "tools": ["view", "grep", "glob"],
       "mcpTools": ["get_part_stock", "get_technician_availability"],
-      "limits": { "maxAttempts": 2, "timeoutSec": 900, "maxTokens": 2500000, "maxAiCredits": 200, "maxModelCalls": 70 },
-      "prompt": "Review {feature} as pipeline stage 4. Requirements source: {specPath} (learner-approved repository spec instead of Jira). Base revision {baseRevision}; head revision {headRevision}. The application diff is in {diffFile}. Evidence produced by this pipeline run: QA {qaEvidence}; live MCP acceptance {mcpEvidence}; dependency audit {auditEvidence}; native secrets-hook evidence {hookEvidence}. You may use the read-only serviceforge MCP tools to confirm live stock and availability. Follow your agent instructions and the checklist with the {feature} profile.\n\nOutput format (mandatory, machine-validated): exactly five sections headed '## 1. Requirements verification', '## 2. Quality audit', '## 3. Security review', '## 4. Compliance', '## 5. Design alignment'. Resolve every checklist ID as a bullet starting '- **ID — Pass.**', '- **ID — Fail.**' or '- **ID — Needs Human Decision.**' followed by evidence with file paths. AC-1 must list every Definition-of-Done item. The final line must be '**Verdict: Ship.** <justification>' or '**Verdict: No-Ship.** <justification>'. Return only the report."
+      "limits": { "maxAttempts": 2, "timeoutSec": 900, "maxTokens": 2500000, "maxAiCredits": 200, "maxModelCalls": 70, "maxCostUsd": 5 },
+      "prompt": "Review {feature} as pipeline stage 4. Requirements source: {specPath} (learner-approved repository spec instead of Jira). Base revision {baseRevision}; head revision {headRevision}. The application diff is in {diffFile}. Evidence produced by this pipeline run: QA {qaEvidence}; live MCP acceptance {mcpEvidence}; dependency audit {auditEvidence}; secrets-hook attestation {hookEvidence}; human spec-approval record {approvalEvidence}. You may use the read-only serviceforge MCP tools to confirm live stock and availability. Follow your agent instructions and the checklist with the {feature} profile.\n\nOutput format (mandatory, machine-validated): exactly five sections headed '## 1. Requirements verification', '## 2. Quality audit', '## 3. Security review', '## 4. Compliance', '## 5. Design alignment'. Resolve every checklist ID as a bullet starting '- **ID — Pass.**', '- **ID — Fail.**' or '- **ID — Needs Human Decision.**' followed by evidence with file paths. AC-1 must list every Definition-of-Done item. The final line must be '**Verdict: Ship.** <justification>' or '**Verdict: No-Ship.** <justification>'. Return only the report."
     },
     "memory-write": {
       "type": "memory-write",
@@ -102,7 +108,7 @@
       "outputs": ["pipeline/feature2/exercise/ReservationDecision.java", "pipeline/feature2/exercise/ReservationDecisionTest.java"],
       "tools": ["view", "grep", "glob", "create", "edit"],
       "allow": ["write(pipeline/feature2/exercise/**)"],
-      "limits": { "maxAttempts": 3, "timeoutSec": 900, "maxTokens": 1500000, "maxAiCredits": 120, "maxModelCalls": 40 },
+      "limits": { "maxAttempts": 3, "timeoutSec": 900, "maxTokens": 1500000, "maxAiCredits": 120, "maxModelCalls": 40, "maxCostUsd": 3 },
       "prompt": "Implement plan task T-03's stock-decision component exactly as specified in pipeline/feature2/implementation-exercise.md. Allowed inputs: pipeline/feature-2-planning/architecture-adr.md, pipeline/feature-2-planning/implementation-plan.md (task T-03 only) and pipeline/feature2/implementation-exercise.md. Write only pipeline/feature2/exercise/ReservationDecision.java and pipeline/feature2/exercise/ReservationDecisionTest.java. Every type, method, parameter and rule must trace to those inputs; if a needed detail is missing, stop and report it instead of inventing it. The orchestrator compiles and runs the tests; do not run commands. End with a traceability list: each method -> the ADR/plan/brief line it implements."
     }
   },

@@ -114,10 +114,23 @@ a training demonstration). GitHub Actions (`.github/workflows/feature2-validatio
 reruns the backend, frontend, MCP, hook, memory and pipeline-wiring checks.
 A human approves the merge.
 
+## Automated runner
+
+`node pipeline/runner/run.mjs --pipeline <name> [--host copilot|claude]` executes the
+stages above (see `pipeline/runner/pipeline.config.json`). It adds, without changing any
+stage's responsibility: per-stage and per-run limits (attempts, time, tokens, model calls,
+credits or USD), retries by failure class, checkpoints and `--resume`, a human
+`--approve spec-approval --approved-by "<name>"` gate recorded with the spec's contract hash,
+a pre-write hook canary, an exact-diff hook attestation, and a report per run.
+Runner output is git-ignored; use `scripts/curate-evidence.mjs` to commit a sanitized copy.
+The runner never signs a risk acceptance, never writes active memory without a recorded
+human approval, and never overwrites a tracked review report.
+
 ## Guardrails active throughout
 
 - **Secrets hook:** `.github/hooks/secrets-scan.json` runs `.github/hooks/secrets-scan.mjs` before every file-write tool call in a Copilot session and denies writes containing credential patterns.
 - **Rules and skills:** `pipeline/rules/*.md` and `.claude/skills/*/SKILL.md`, loaded by the stage that needs them.
+- **Hook canary and attestation (runner):** before an agent stage the runner proves the hook blocks a planted synthetic token; afterwards it replays each agent write over the base revision and compares the result with the final files.
 - **Wiring check:** `node --test scripts/pipeline-wiring.test.mjs` fails if any stage's agent, prompt, checklist, hook or referenced file is missing or inconsistent. `scripts/verify-pipeline.sh` runs it with every test suite.
 
 ## Safe recovery

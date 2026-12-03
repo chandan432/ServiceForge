@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, existsSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -61,6 +61,43 @@ test("hook protocol rejects malformed input and a harness honors deny before cre
     assert.equal(JSON.parse(invalid.stdout).permissionDecision, "deny");
     const evidence = readFileSync(new URL("../../.c2-hook-evidence/events.jsonl", import.meta.url), "utf8");
     assert.ok(!evidence.includes(fake));
+  } finally {
+    rmSync(directory, { recursive: true });
+  }
+});
+
+test("--host claude blocks with exit 2 (exit 1 would fail open in Claude Code) and never prints the value", () => {
+  const run = input => spawnSync(process.execPath, [new URL("./secrets-scan.mjs", import.meta.url).pathname, "--host", "claude"],
+    { input, encoding: "utf8" });
+  for (const payload of [
+    { tool_name: "Write", tool_input: { file_path: "a.txt", content: fake } },
+    { tool_name: "Edit", tool_input: { file_path: "a.txt", old_string: "x", new_string: fake } },
+    { tool_name: "MultiEdit", tool_input: { file_path: "a.txt", edits: [{ old_string: "x", new_string: fake }] } }
+  ]) {
+    const blocked = run(JSON.stringify(payload));
+    assert.equal(blocked.status, 2, payload.tool_name);
+    assert.match(blocked.stderr, /Secrets scan blocked write: github-token/);
+    assert.equal(JSON.parse(blocked.stdout).hookSpecificOutput.permissionDecision, "deny");
+    assert.ok(!blocked.stdout.includes(fake) && !blocked.stderr.includes(fake));
+  }
+  const clean = run(JSON.stringify({ tool_name: "Write", tool_input: { file_path: "a.txt", content: "hello" } }));
+  assert.equal(clean.status, 0);
+  assert.equal(clean.stdout.trim(), "");
+  const malformed = run("{");
+  assert.equal(malformed.status, 2, "an inspection failure must block, not fail open");
+  const unreadable = run(JSON.stringify({ tool_name: "Write", tool_input: {} }));
+  assert.equal(unreadable.status, 2);
+  const read = run(JSON.stringify({ tool_name: "Read", tool_input: { file_path: "a.txt" } }));
+  assert.equal(read.status, 0);
+});
+
+test("invoked through a symlinked path the hook still runs and blocks (a skipped main() would allow everything)", () => {
+  const directory = mkdtempSync(join(tmpdir(), "serviceforge-link-"));
+  try {
+    const link = join(directory, "link.mjs");
+    symlinkSync(new URL("./secrets-scan.mjs", import.meta.url).pathname, link);
+    const run = spawnSync(process.execPath, [link], { input: JSON.stringify({ toolName: "create", toolArgs: { file_text: fake } }), encoding: "utf8" });
+    assert.equal(JSON.parse(run.stdout).permissionDecision, "deny");
   } finally {
     rmSync(directory, { recursive: true });
   }

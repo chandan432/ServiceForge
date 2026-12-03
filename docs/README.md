@@ -2,7 +2,7 @@
 
 Start here to explain or demonstrate the AI-native engineering pipeline built in
 this repository. Every claim below links to the artifact or evidence behind it.
-For the live demonstration script, see [demo-runbook.md](demo-runbook.md).
+For the 15-minute presentation, see [demo-15min.md](demo-15min.md); for the longer manual walkthrough, [demo-runbook.md](demo-runbook.md).
 
 ## 1. What the pipeline does
 
@@ -37,6 +37,16 @@ Cross-cutting controls:
 - **Decision logs** — [pipeline/decisions/](../pipeline/decisions/) carry named facts from one feature to the next.
 - **Wiring proof** — [pipeline-wiring.test.mjs](../scripts/pipeline-wiring.test.mjs) fails if a stage is missing or inconsistent; [verify-pipeline.sh](../scripts/verify-pipeline.sh) runs it with every suite.
 
+### Automated runner
+
+`node pipeline/runner/run.mjs --pipeline <verify|new-feature|implementer-exercise> [--host copilot|claude]`
+runs the stages above end to end with per-stage and per-run limits, retries by failure class,
+checkpoints and resume, a human spec-approval gate, and a report per run. Code:
+[pipeline/runner/](../pipeline/runner/); config: [pipeline.config.json](../pipeline/runner/pipeline.config.json).
+Curated, committed copies of two runs: [evidence/](evidence/README.md). Host switch assessment:
+[claude-host-assessment.md](claude-host-assessment.md). Dependency facts for the S-4 decision:
+[dependency-triage.md](dependency-triage.md).
+
 ## 2. Training module → artifacts
 
 | Module | Topic | Where it lives |
@@ -52,6 +62,7 @@ Cross-cutting controls:
 | C (implementation agent) | Isolated implementer exercise | [exercise](../pipeline/feature2/implementation-exercise.md), [audit](../pipeline/feature2/implementation-audit.md), [implementer agent](../.github/agents/implementer.agent.md), [code](../pipeline/feature2/exercise/) |
 | C2 | Review layer and hooks | [checklist](../.github/instructions/review-checklist.instructions.md), [review agent](../.github/agents/review-agent.agent.md), [hook](../.github/hooks/), [reports](reviews/), [validation runbook](../pipeline/feature2/c2-validation.md), [planted patch](../pipeline/feature2/c2-planted-violation.patch), [AI-use log](../pipeline/feature2/c2-ai-use-log.md) |
 | Integration | End-to-end wiring of all stages | [orchestration.md](../pipeline/orchestration.md), [pipeline_step.py](../memory_pipeline/pipeline_step.py), [scripts/](../scripts/), this hub |
+| Runner | Automation, limits, recovery, hosts | [pipeline/runner/](../pipeline/runner/), [evidence/](evidence/README.md), [claude-host-assessment.md](claude-host-assessment.md), [demo-15min.md](demo-15min.md) |
 
 Slides and handouts are kept locally under `training/` (git-ignored).
 
@@ -76,8 +87,9 @@ pipeline/
 memory_pipeline/              B2 memory store + stage CLI
 dispatcher-mcp/               B3 MCP server
 backend/, frontend/           the application
-docs/                         this hub, demo runbook, review reports
-scripts/                      verify-pipeline.sh, pipeline-wiring.test.mjs
+docs/                         this hub, demo scripts, review reports, curated run evidence
+scripts/                      verify-pipeline.sh, pipeline-wiring.test.mjs, curate-evidence.mjs, attest-run.mjs
+pipeline/runner/              automated runner, host adapters, tests
 ```
 
 ## 4. Status: done vs still required
@@ -87,8 +99,12 @@ scripts/                      verify-pipeline.sh, pipeline-wiring.test.mjs
 | Backend, frontend, MCP, hook, memory, wiring tests | Passing locally and in CI | `scripts/verify-pipeline.sh`, GitHub Actions |
 | Memory read/write wired into stages | Done (agents run the stage command; not an automatic IDE hook) | [orchestration.md](../pipeline/orchestration.md), [audit addendum](../memory_pipeline/memory-audit-report.md) |
 | Review stage defined and generic | Done; feature profiles in the checklist | [checklist](../.github/instructions/review-checklist.instructions.md) |
-| Native Copilot hook blocking a write (S-1) | **Pending — run in VS Code Copilot session** | [c2-validation.md](../pipeline/feature2/c2-validation.md) |
+| Native Copilot hook on agent writes (S-1) | **Partly evidenced, still No-Ship.** Runner runs (Copilot CLI) pair each agent write with the hook's decision by argument hash and replay all writes to the final files (Feature 5 run: 6 of 6 exact, [attestation](evidence/20261203T070111-new-feature/review/hook-attestation-posthoc.md)). A native *block* of a synthetic token in a transcript is still not archived; host transcripts stay in the ignored run folder | [c2-validation.md](../pipeline/feature2/c2-validation.md) |
 | Named `review-agent` run (baseline + planted) | **Pending — current reports are fallback reviews** | [reviews/](reviews/) |
-| Dependency audit findings (S-4) | **Needs human decision** — review stays No-Ship | [feature-2-review.md](reviews/feature-2-review.md) |
+| Dependency audit findings (S-4) | **Needs human decision** — nobody has signed a risk acceptance; review stays No-Ship. Runtime-only: 8 frontend, 1 MCP finding | [feature-2-review.md](reviews/feature-2-review.md), [dependency-triage.md](dependency-triage.md) |
 | MCP host write-approval gate | **Not verified** | [feature-4 decisions](../pipeline/decisions/feature-4-decisions.md) |
+| Automated runner on Copilot CLI | Live runs: verify, new-feature (disposable Feature 5), implementer exercise. **Account quota is exhausted**, so no new live Copilot run was possible in this session | [evidence/](evidence/README.md) |
+| Automated runner on Claude Code / CodeMie | **Implemented and tested against a fake CLI only; no live run** | [claude-host-assessment.md](claude-host-assessment.md) |
+| Spec approval record (who, when, spec hash) | Implemented and unit-tested; no live run has used it yet | [approval.mjs](../pipeline/runner/lib/approval.mjs) |
+| Feature 5 (low-stock query) | **Disposable demo, not an approved change; not in the repository.** Review: No-Ship | [evidence/](evidence/README.md) |
 | C3 (PR and plugins) | Not started | — |

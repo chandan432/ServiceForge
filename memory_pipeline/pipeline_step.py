@@ -82,9 +82,38 @@ def run_retrieve(args, embedder) -> int:
     return 2 if memory["stopped"] else 0
 
 
+def _git_ok(*args: str) -> bool:
+    return subprocess.run(["git", *args], capture_output=True).returncode == 0
+
+
+def _provenance_problem(args, revision: str) -> str:
+    """Why a write cites non-durable or unapproved provenance, or '' if it is acceptable."""
+    blob = subprocess.run(["git", "show", f"{revision}:{args.source_path}"], capture_output=True)
+    if blob.returncode != 0:
+        return (f"source {args.source_path} is not committed at {revision}; "
+                "memory must cite a committed source, not an untracked or ignored file.")
+    if Path(args.source_path).read_bytes() != blob.stdout:
+        return (f"source {args.source_path} differs from its committed content at {revision}; "
+                "commit the change (or cite the revision that contains it) before storing memory.")
+    if args.evidence_ref:
+        if _git_ok("check-ignore", "-q", "--", args.evidence_ref):
+            return (f"evidence {args.evidence_ref} is git-ignored and not durable; "
+                    "curate it under docs/evidence/ and commit it first.")
+        if not _git_ok("cat-file", "-e", f"HEAD:{args.evidence_ref}"):
+            return f"evidence {args.evidence_ref} is not a committed file at HEAD; commit it before citing it."
+    if args.status == "active" and not args.approval_ref:
+        return "an active memory needs --approval-ref (who approved it, and where); store it as proposed otherwise."
+    return ""
+
+
 def run_remember(args, embedder) -> int:
     if not Path(args.source_path).is_file():
         print(f"STOP: source file {args.source_path} does not exist; memory must cite a committed source.")
+        return 2
+    revision = args.source_revision or _git("rev-parse", "--short", "HEAD")
+    problem = _provenance_problem(args, revision)
+    if problem:
+        print(f"STOP: {problem}")
         return 2
     candidate = {
         "text": args.text,
@@ -92,7 +121,7 @@ def run_remember(args, embedder) -> int:
         "feature": args.feature,
         "source_task": args.source_task,
         "source_path": args.source_path,
-        "source_revision": args.source_revision or _git("rev-parse", "--short", "HEAD"),
+        "source_revision": revision,
         "source_branch": args.source_branch or _git("rev-parse", "--abbrev-ref", "HEAD"),
         "source_turn": None,
         "timestamp": _now(),

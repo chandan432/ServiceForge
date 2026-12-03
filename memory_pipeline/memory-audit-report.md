@@ -105,3 +105,15 @@ The injected block contains the travel-buffer decision and the overlap lesson. I
   Re-run against the committed store with the real model: the developer stage
   selected the travel-buffer decision and the overlap lesson (152 tokens) and
   the BA stage added the proposed expiry (212 tokens, as in the original run).
+
+## Addendum 2026-12-03: provenance guards and withheld Feature 5 records
+
+- `remember` now stops (exit 2, store untouched) unless the cited source is committed
+  at the cited revision and its working-tree content equals that committed blob.
+- `--evidence-ref` must be a committed file at HEAD and must not be git-ignored, so
+  `.pipeline-runs/` paths are refused; curate evidence under `docs/evidence/` first.
+- `--status active` requires `--approval-ref`; `proposed` does not.
+- Six new tests in `ProvenanceGuardTests` cover each refusal and the accepted path.
+- Three Feature 5 review-outcome records (disposable pipeline-run branches, source
+  `docs/reviews/feature-5-review.md` never committed) were removed from the store.
+  The store keeps 5 records; the Feature 2 review record cites `docs/evidence/`.
