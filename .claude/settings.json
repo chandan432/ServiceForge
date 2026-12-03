@@ -1,0 +1,12 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.github/hooks/secrets-scan.mjs\" --host claude", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}

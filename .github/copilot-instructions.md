@@ -4,13 +4,15 @@ Read `AGENTS.md` at the repo root first — it is the tool-agnostic entry point 
 
 ## The pipeline
 
-Any "develop this feature: `<intent>`" request must go through the pipeline in `pipeline/orchestration.md`: memory read → BA → Developer → Tester/QA → independent review → memory write → PR. Do not jump straight to writing code for a new feature or skip review after QA. In VS Code, select the **Copilot** session target (required for the repository secrets hook) and choose each stage's custom agent from the Agent dropdown in order.
+Any "develop this feature: `<intent>`" request must go through the pipeline in `pipeline/orchestration.md`: memory read → BA → Design → Developer → Tester/QA → independent review → memory write → PR. Do not jump straight to writing code for a new feature or skip review after QA. In VS Code, select the **Copilot** session target (required for the repository secrets hook) and choose each stage's custom agent from the Agent dropdown in order.
 
 ## Role definitions
 
 Use the GitHub Copilot native custom agents under `.github/agents/`:
 
+- `orchestrator.agent.md` (coordinates the stages below and stops at human gates)
 - `ba-agent.agent.md`
+- `design-agent.agent.md` (ADR + plan after spec approval)
 - `developer-agent.agent.md`
 - `tester-agent.agent.md`
 - `review-agent.agent.md` (explicitly invoke after QA)

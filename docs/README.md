@@ -13,22 +13,24 @@ single source of truth is [pipeline/orchestration.md](../pipeline/orchestration.
 ```mermaid
 flowchart LR
     M0[(Memory read)] --> BA[1 BA<br/>spec] --> H{{Human approves spec}}
-    H --> M1[(Memory read)] --> DEV[2 Developer<br/>code] --> QA[3 Tester / QA<br/>DoD tests]
+    H --> DES[2 Design<br/>ADR + plan] --> H2{{Human approves design}}
+    H2 --> M1[(Memory read)] --> DEV[3 Developer<br/>code] --> QA[4 Tester / QA<br/>DoD tests]
     QA -- fail --> DEV
-    QA --> REV[4 Review<br/>Ship / No-Ship] -- No-Ship --> DEV
-    REV --> MW[(5 Memory write)] --> PR[6 PR + CI<br/>human merge]
-    HOOK[[Secrets hook on every write]] -.-> BA & DEV & QA
+    QA --> REV[5 Review<br/>Ship / No-Ship] -- No-Ship --> DEV
+    REV --> MW[(6 Memory write)] --> PR[7 PR + CI<br/>human merge]
+    HOOK[[Secrets hook on every write]] -.-> BA & DES & DEV & QA
 ```
 
-| Stage | Owner (Copilot agent) | Produces | Gate | Worked example (Feature 2) |
+| Stage | Owner (Copilot agent; coordinated by [orchestrator](../.github/agents/orchestrator.agent.md)) | Produces | Gate | Worked example (Feature 2) |
 |---|---|---|---|---|
 | Memory read | BA / Developer via [pipeline_step.py](../memory_pipeline/pipeline_step.py) | ≤500-token cited memory block | STOP on missing mandatory memory | [memory-audit-report.md](../memory_pipeline/memory-audit-report.md) |
 | 1 BA | [ba-agent](../.github/agents/ba-agent.agent.md) | spec under `pipeline/features/` | human approval | [feature-2-parts-reservation.md](../pipeline/features/feature-2-parts-reservation.md) |
-| 2 Developer | [developer-agent](../.github/agents/developer-agent.agent.md) | code + artifact list | scope/rule conflicts stop | [ReservationService.java](../backend/src/main/java/com/serviceforge/service/ReservationService.java) |
-| 3 Tester / QA | [tester-agent](../.github/agents/tester-agent.agent.md), [Feature 2 QA](../.github/agents/qa-agent.agent.md) | per-DoD test results | failure returns to Developer | [validation-report.md](../pipeline/feature2/validation-report.md) |
-| 4 Review | [review-agent](../.github/agents/review-agent.agent.md) (read-only) + [checklist](../.github/instructions/review-checklist.instructions.md) | five-area report | any Fail / Needs Human Decision = No-Ship | [feature-2-review.md](reviews/feature-2-review.md), [planted](reviews/feature-2-planted-review.md) |
-| 5 Memory write | orchestrator via `pipeline_step remember` | provenance-tagged record | filter discards stdout, secrets, unverified claims | [orchestration.md, stage 5](../pipeline/orchestration.md#5--memory-write-after-an-approved-review) |
-| 6 PR | human + GitHub Actions | CI run, merge | human approval | [feature2-validation.yml](../.github/workflows/feature2-validation.yml) |
+| 2 Design | [design-agent](../.github/agents/design-agent.agent.md) | ADR + plan under `pipeline/design/` | human design approval | [feature-2-planning/](../pipeline/feature-2-planning/) (written before this agent existed) |
+| 3 Developer | [developer-agent](../.github/agents/developer-agent.agent.md) | code + artifact list | scope/rule conflicts stop | [ReservationService.java](../backend/src/main/java/com/serviceforge/service/ReservationService.java) |
+| 4 Tester / QA | [tester-agent](../.github/agents/tester-agent.agent.md), [Feature 2 QA](../.github/agents/qa-agent.agent.md) | per-DoD test results | failure returns to Developer | [validation-report.md](../pipeline/feature2/validation-report.md) |
+| 5 Review | [review-agent](../.github/agents/review-agent.agent.md) (read-only) + [checklist](../.github/instructions/review-checklist.instructions.md) | five-area report | any Fail / Needs Human Decision = No-Ship | [feature-2-review.md](reviews/feature-2-review.md), [planted](reviews/feature-2-planted-review.md) |
+| 6 Memory write | orchestrator via `pipeline_step remember` | provenance-tagged record | filter discards stdout, secrets, unverified claims | [orchestration.md, stage 5](../pipeline/orchestration.md#5--memory-write-after-an-approved-review) |
+| 7 PR | human + GitHub Actions | CI run, merge | human approval | [feature2-validation.yml](../.github/workflows/feature2-validation.yml) |
 
 Cross-cutting controls:
 
