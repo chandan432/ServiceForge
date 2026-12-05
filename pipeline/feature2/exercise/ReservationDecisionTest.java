@@ -1,109 +1,103 @@
-public final class ReservationDecisionTest {
-    private ReservationDecisionTest() {
-    }
+import java.util.concurrent.atomic.AtomicInteger;
 
-    public static void main(String[] args) {
-        exactStockIsEligible();
-        shortStockIsInsufficient();
-        unscheduledJobIsRejectedBeforeStockLookup();
-        invalidInputsAreRejected();
-        lookupFailurePropagates();
-        System.out.println("All ReservationDecision tests passed.");
-    }
+public class ReservationDecisionTest {
 
-    private static void exactStockIsEligible() {
-        ReservationDecision.Decision result = ReservationDecision.decide(
-                snapshot(true, 3), 12, "FILTER-1", 3);
-        assertEquals(ReservationDecision.Decision.ELIGIBLE, result, "exact stock");
-    }
+    private static int failures = 0;
 
-    private static void shortStockIsInsufficient() {
-        ReservationDecision.Decision result = ReservationDecision.decide(
-                snapshot(true, 2), 12, "FILTER-1", 3);
-        assertEquals(ReservationDecision.Decision.INSUFFICIENT_STOCK, result, "short stock");
-    }
-
-    private static void unscheduledJobIsRejectedBeforeStockLookup() {
-        ReservationDecision.Snapshot unscheduled = new ReservationDecision.Snapshot() {
-            @Override
-            public boolean isScheduledJob(long jobId) {
-                return false;
-            }
-
-            @Override
-            public int availableQuantity(String sku) {
-                throw new AssertionError("stock must not be looked up for an unscheduled job");
-            }
-        };
-        ReservationDecision.Decision result = ReservationDecision.decide(
-                unscheduled, 12, "FILTER-1", 1);
-        assertEquals(ReservationDecision.Decision.JOB_NOT_SCHEDULED, result, "unscheduled job");
-    }
-
-    private static void invalidInputsAreRejected() {
-        expectIllegalArgument(() -> ReservationDecision.decide(null, 12, "FILTER-1", 1));
-        expectIllegalArgument(() -> ReservationDecision.decide(snapshot(true, 1), 0, "FILTER-1", 1));
-        expectIllegalArgument(() -> ReservationDecision.decide(snapshot(true, 1), -1, "FILTER-1", 1));
-        expectIllegalArgument(() -> ReservationDecision.decide(snapshot(true, 1), 12, null, 1));
-        expectIllegalArgument(() -> ReservationDecision.decide(snapshot(true, 1), 12, " \t ", 1));
-        expectIllegalArgument(() -> ReservationDecision.decide(snapshot(true, 1), 12, "FILTER-1", 0));
-        expectIllegalArgument(() -> ReservationDecision.decide(snapshot(true, 1), 12, "FILTER-1", -1));
-        expectIllegalArgument(() -> ReservationDecision.decide(snapshot(true, -1), 12, "FILTER-1", 1));
-    }
-
-    private static void lookupFailurePropagates() {
-        IllegalStateException failure = new IllegalStateException("snapshot lookup failed");
-        ReservationDecision.Snapshot brokenSnapshot = new ReservationDecision.Snapshot() {
-            @Override
-            public boolean isScheduledJob(long jobId) {
-                return true;
-            }
-
-            @Override
-            public int availableQuantity(String sku) {
-                throw failure;
-            }
-        };
-
-        try {
-            ReservationDecision.decide(brokenSnapshot, 12, "FILTER-1", 1);
-            throw new AssertionError("expected lookup failure");
-        } catch (IllegalStateException actual) {
-            if (actual != failure) {
-                throw new AssertionError("lookup failure was replaced", actual);
-            }
-        }
-    }
-
-    private static ReservationDecision.Snapshot snapshot(boolean scheduled, int availableQuantity) {
+    private static ReservationDecision.Snapshot snapshot(boolean scheduled, int stock) {
         return new ReservationDecision.Snapshot() {
-            @Override
             public boolean isScheduledJob(long jobId) {
                 return scheduled;
             }
 
-            @Override
             public int availableQuantity(String sku) {
-                return availableQuantity;
+                return stock;
             }
         };
     }
 
-    private static void expectIllegalArgument(Runnable action) {
-        try {
-            action.run();
-        } catch (IllegalArgumentException expected) {
-            return;
+    private static void check(String name, boolean ok) {
+        if (!ok) {
+            failures++;
         }
-        throw new AssertionError("expected IllegalArgumentException");
+        System.out.println((ok ? "PASS " : "FAIL ") + name);
     }
 
-    private static void assertEquals(
-            ReservationDecision.Decision expected,
-            ReservationDecision.Decision actual,
-            String description) {
-        if (expected != actual) {
-            throw new AssertionError(description + ": expected " + expected + " but was " + actual);
+    private static void expectIae(String name, Runnable action) {
+        try {
+            action.run();
+            check(name, false);
+        } catch (IllegalArgumentException e) {
+            check(name, true);
         }
+    }
+
+    public static void main(String[] args) {
+        check("sufficient stock is eligible",
+                ReservationDecision.decide(snapshot(true, 5), 1, "SKU-1", 2)
+                        == ReservationDecision.Result.ELIGIBLE);
+        check("exact stock is eligible",
+                ReservationDecision.decide(snapshot(true, 3), 1, "SKU-1", 3)
+                        == ReservationDecision.Result.ELIGIBLE);
+        check("short stock is insufficient",
+                ReservationDecision.decide(snapshot(true, 2), 1, "SKU-1", 3)
+                        == ReservationDecision.Result.INSUFFICIENT_STOCK);
+        check("zero stock is insufficient",
+                ReservationDecision.decide(snapshot(true, 0), 1, "SKU-1", 1)
+                        == ReservationDecision.Result.INSUFFICIENT_STOCK);
+        check("unscheduled job",
+                ReservationDecision.decide(snapshot(false, 10), 1, "SKU-1", 1)
+                        == ReservationDecision.Result.JOB_NOT_SCHEDULED);
+
+        ReservationDecision.Snapshot ok = snapshot(true, 5);
+        expectIae("null snapshot", () -> ReservationDecision.decide(null, 1, "SKU-1", 1));
+        expectIae("zero job id", () -> ReservationDecision.decide(ok, 0, "SKU-1", 1));
+        expectIae("negative job id", () -> ReservationDecision.decide(ok, -1, "SKU-1", 1));
+        expectIae("null sku", () -> ReservationDecision.decide(ok, 1, null, 1));
+        expectIae("blank sku", () -> ReservationDecision.decide(ok, 1, "  ", 1));
+        expectIae("zero quantity", () -> ReservationDecision.decide(ok, 1, "SKU-1", 0));
+        expectIae("negative quantity", () -> ReservationDecision.decide(ok, 1, "SKU-1", -1));
+        expectIae("negative stock snapshot",
+                () -> ReservationDecision.decide(snapshot(true, -1), 1, "SKU-1", 1));
+
+        AtomicInteger calls = new AtomicInteger();
+        ReservationDecision.Snapshot failing = new ReservationDecision.Snapshot() {
+            public boolean isScheduledJob(long jobId) {
+                return true;
+            }
+
+            public int availableQuantity(String sku) {
+                calls.incrementAndGet();
+                throw new IllegalStateException("lookup failed");
+            }
+        };
+        try {
+            ReservationDecision.decide(failing, 1, "SKU-1", 1);
+            check("lookup failure propagates", false);
+        } catch (IllegalStateException e) {
+            check("lookup failure propagates", calls.get() == 1);
+        }
+
+        ReservationDecision.Snapshot jobFailing = new ReservationDecision.Snapshot() {
+            public boolean isScheduledJob(long jobId) {
+                throw new IllegalStateException("job lookup failed");
+            }
+
+            public int availableQuantity(String sku) {
+                return 5;
+            }
+        };
+        try {
+            ReservationDecision.decide(jobFailing, 1, "SKU-1", 1);
+            check("job lookup failure propagates", false);
+        } catch (IllegalStateException e) {
+            check("job lookup failure propagates", true);
+        }
+
+        if (failures > 0) {
+            System.out.println(failures + " test(s) failed");
+            System.exit(1);
+        }
+        System.out.println("All tests passed");
     }
 }

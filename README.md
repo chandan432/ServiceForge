@@ -28,6 +28,8 @@ Runs on `http://localhost:4200` and calls the backend above.
 
 Start at **[`AGENTS.md`](AGENTS.md)**. It's the entry point for Claude Code, GitHub Copilot, Codex, or any equivalent tool, and it points to everything else: the orchestration pipeline, the agent role definitions, the skills, and the feature specs.
 
+To explain or demonstrate the end-to-end pipeline (memory → BA → Developer → QA → review → memory write → PR), start at **[`docs/README.md`](docs/README.md)** and the live script in [`docs/demo-runbook.md`](docs/demo-runbook.md). Verify everything with `scripts/verify-pipeline.sh`.
+
 ## What's deliberately here
 
 - A real, working technician-booking flow (list technicians → view their jobs → book a new one).

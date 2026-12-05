@@ -1,0 +1,228 @@
+{
+  "runId": "20261203T063633-verify",
+  "pipeline": "verify",
+  "status": "escalated",
+  "startedAt": "2026-12-03T06:36:33.478Z",
+  "finishedAt": "2026-12-03T06:37:59.509Z",
+  "elapsedSec": 86,
+  "usage": {
+    "input": 114651,
+    "output": 5670,
+    "cacheRead": 72554,
+    "cacheWrite": 42087,
+    "uncachedInput": 42097,
+    "total": 120321,
+    "aiCredits": 16.919,
+    "requests": 4
+  },
+  "runLimits": {
+    "maxWallClockSec": 2700,
+    "maxTotalTokens": 4000000,
+    "maxAiCredits": 600
+  },
+  "escalation": {
+    "stage": "ship-gate",
+    "kind": "gate",
+    "reason": "review verdict No-Ship; not passing: S-1, S-4",
+    "attempts": 1,
+    "nextStep": "A human decides: fix the findings and rerun, or record an explicit risk acceptance. Rerun the gate with node pipeline/runner/run.mjs --resume 20261203T063633-verify after changes."
+  },
+  "stages": [
+    {
+      "id": "preflight",
+      "type": "preflight",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 1,
+      "durationSec": 6,
+      "timeoutSec": 180,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "prerequisites present; wiring check passed at 8ac7767",
+      "outputs": {},
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "memory-read-build",
+      "type": "memory-read",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 2,
+      "durationSec": 8,
+      "timeoutSec": 300,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "2 records, 152/500 tokens (build scope)",
+      "outputs": {
+        "memoryTokens": 152,
+        "selected": [
+          "mem-7eef0e3dbfa6",
+          "mem-dde620d1a13e"
+        ]
+      },
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "qa",
+      "type": "qa",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 1,
+      "durationSec": 12,
+      "timeoutSec": 900,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "40 backend + 2 node suites passed; 20/20 DoD items traced to passing tests",
+      "outputs": {
+        "backendTests": 40,
+        "dodItems": 20
+      },
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "mcp-acceptance",
+      "type": "mcp-acceptance",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 2,
+      "durationSec": 5,
+      "timeoutSec": 420,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "9/9 live MCP checks passed against http://127.0.0.1:60497",
+      "outputs": {
+        "checks": 9
+      },
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "dependency-audit",
+      "type": "audit",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 3,
+      "durationSec": 5,
+      "timeoutSec": 180,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "61 findings (4 critical); risk acceptance absent",
+      "outputs": {
+        "total": 61,
+        "critical": 4,
+        "accepted": false
+      },
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "review",
+      "type": "agent",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 2,
+      "durationSec": 43,
+      "timeoutSec": 900,
+      "tokens": 120321,
+      "tokenLimit": 2500000,
+      "uncachedInput": 42097,
+      "cacheRead": 72554,
+      "output": 5670,
+      "aiCredits": 16.92,
+      "summary": "review saved to docs/reviews/feature-2-review.md: verdict No-Ship; 4 model calls, 120321 tokens, 16.919 AI credits",
+      "outputs": {
+        "transcript": ".pipeline-runs/20261203T063633-verify/review/attempt-1-transcript.md",
+        "modelCalls": 4,
+        "toolCalls": 12,
+        "hookDenials": [],
+        "permissionDenials": [],
+        "hookEvents": [],
+        "verdict": "No-Ship",
+        "blocking": [
+          "S-1",
+          "S-4"
+        ],
+        "report": "docs/reviews/feature-2-review.md"
+      },
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "memory-write",
+      "type": "memory-write",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 2,
+      "durationSec": 9,
+      "timeoutSec": 300,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "review outcome stored as episodic lesson mem-fc11f470b024",
+      "outputs": {
+        "event_id": "evt-084e90099876",
+        "status": "stored",
+        "detail": "published",
+        "record_id": "mem-fc11f470b024",
+        "namespace": "chandan432/ServiceForge:homework/session-b2:local",
+        "source_branch": "homework/session-c2",
+        "source_revision": "8ac7767"
+      },
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "ship-gate",
+      "type": "gate",
+      "status": "stopped",
+      "attempts": 1,
+      "maxAttempts": 1,
+      "durationSec": 0,
+      "timeoutSec": 600,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "review verdict No-Ship; not passing: S-1, S-4",
+      "outputs": {},
+      "attemptOutcomes": [
+        "gate: review verdict No-Ship; not passing: S-1, S-4"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,356 @@
+diff --git a/backend/src/main/java/com/serviceforge/controller/ReservationController.java b/backend/src/main/java/com/serviceforge/controller/ReservationController.java
+index 06ba8b5..c013f6c 100644
+--- a/backend/src/main/java/com/serviceforge/controller/ReservationController.java
++++ b/backend/src/main/java/com/serviceforge/controller/ReservationController.java
+@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
+ import org.springframework.web.bind.annotation.PathVariable;
+ import org.springframework.web.bind.annotation.PostMapping;
+ import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RequestParam;
+ import org.springframework.web.bind.annotation.RestController;
+ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+ 
+@@ -35,6 +36,11 @@ public class ReservationController {
+         return ResponseEntity.ok(service.catalogue());
+     }
+ 
++    @GetMapping("/api/parts/low-stock")
++    public ResponseEntity<?> lowStock(@RequestParam(name = "threshold", required = false) String threshold) {
++        return ResponseEntity.ok(service.lowStock(threshold));
++    }
++
+     @GetMapping("/api/parts/{sku}")
+     public ResponseEntity<?> availability(@PathVariable String sku) {
+         return ResponseEntity.ok(service.availability(sku));
+diff --git a/backend/src/main/java/com/serviceforge/service/ReservationService.java b/backend/src/main/java/com/serviceforge/service/ReservationService.java
+index 891d1d3..d14440d 100644
+--- a/backend/src/main/java/com/serviceforge/service/ReservationService.java
++++ b/backend/src/main/java/com/serviceforge/service/ReservationService.java
+@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
+ import java.time.Duration;
+ import java.time.Instant;
+ import java.util.ArrayList;
++import java.util.Comparator;
+ import java.util.HashMap;
+ import java.util.HashSet;
+ import java.util.List;
+@@ -49,6 +50,28 @@ public class ReservationService {
+         }
+     }
+ 
++    public List<Part> lowStock(String threshold) {
++        int limit = parseThreshold(threshold);
++        synchronized (store) {
++            expireDue(Instant.now());
++            return store.inventory().parts().values().stream()
++                    .filter(p -> p.availableQuantity() < limit)
++                    .sorted(Comparator.comparingInt(Part::availableQuantity).thenComparing(Part::sku))
++                    .map(p -> new Part(p.sku(), p.name(), p.availableQuantity())).toList();
++        }
++    }
++
++    private static int parseThreshold(String raw) {
++        if (raw == null || raw.isEmpty() || !raw.chars().allMatch(c -> c >= '0' && c <= '9')) {
++            throw bad("Threshold must be a non-negative integer");
++        }
++        try {
++            return Integer.parseInt(raw);
++        } catch (NumberFormatException e) {
++            throw bad("Threshold must be a non-negative integer");
++        }
++    }
++
+     public Part availability(String sku) {
+         requireText(sku, "SKU");
+         synchronized (store) {
+diff --git a/backend/src/test/java/com/serviceforge/controller/Feature5LowStockDefinitionOfDoneTest.java b/backend/src/test/java/com/serviceforge/controller/Feature5LowStockDefinitionOfDoneTest.java
+new file mode 100644
+index 0000000..18937ad
+--- /dev/null
++++ b/backend/src/test/java/com/serviceforge/controller/Feature5LowStockDefinitionOfDoneTest.java
+@@ -0,0 +1,217 @@
++package com.serviceforge.controller;
++
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.serviceforge.data.MockDataStore;
++import com.serviceforge.data.MockDataStore.InventoryState;
++import com.serviceforge.dto.ReservePartRequest;
++import com.serviceforge.model.Part;
++import com.serviceforge.model.Reservation;
++import com.serviceforge.service.ReservationCritic;
++import com.serviceforge.service.ReservationService;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.test.web.servlet.setup.MockMvcBuilders;
++
++import java.lang.reflect.Constructor;
++import java.lang.reflect.Field;
++import java.lang.reflect.Modifier;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.time.Duration;
++import java.time.Instant;
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.Set;
++import java.util.stream.StreamSupport;
++
++import static org.hamcrest.Matchers.containsStringIgnoringCase;
++import static org.junit.jupiter.api.Assertions.*;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++class Feature5LowStockDefinitionOfDoneTest {
++    private final ObjectMapper json = new ObjectMapper();
++    private MockDataStore store;
++    private ReservationService service;
++    private MockMvc mvc;
++
++    @BeforeEach
++    void setUp() {
++        store = new MockDataStore();
++        store.seed();
++        service = new ReservationService(store, new ReservationCritic());
++        mvc = MockMvcBuilders.standaloneSetup(new ReservationController(service)).build();
++    }
++
++    private JsonNode body(String url) throws Exception {
++        String content = mvc.perform(get(url)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
++        return json.readTree(content);
++    }
++
++    private List<String> skus(JsonNode array) {
++        return StreamSupport.stream(array.spliterator(), false).map(n -> n.get("sku").asText()).toList();
++    }
++
++    private Reservation reserveFilter(String requestId, int quantity) {
++        return service.reserve(new ReservePartRequest(requestId, 1L, "FILTER-01", quantity, "owner", null))
++                .result().originalResult();
++    }
++
++    private void expireNow(String id) {
++        synchronized (store) {
++            InventoryState state = store.inventory();
++            Reservation r = state.reservations().get(id);
++            Reservation due = new Reservation(r.id(), r.jobId(), r.sku(), r.quantity(), r.owner(), r.requestId(),
++                    Instant.now().minus(Duration.ofMinutes(15)), Instant.now(), r.notes(), r.status());
++            Map<String, Reservation> reservations = new HashMap<>(state.reservations());
++            reservations.put(id, due);
++            store.publishInventory(new InventoryState(state.parts(), reservations, state.requests(),
++                    state.batchRequests()));
++        }
++    }
++
++    // DOD-01
++    @Test
++    void threshold6ReturnsValveThenBeltOnFreshSeed() throws Exception {
++        JsonNode result = body("/api/parts/low-stock?threshold=6");
++        assertEquals(List.of("VALVE-01", "BELT-01"), skus(result));
++        assertEquals(0, result.get(0).get("availableQuantity").asInt());
++        assertEquals(5, result.get(1).get("availableQuantity").asInt());
++    }
++
++    // DOD-02
++    @Test
++    void partEqualToThresholdIsExcluded() throws Exception {
++        assertEquals(List.of("VALVE-01"), skus(body("/api/parts/low-stock?threshold=5")));
++    }
++
++    // DOD-03
++    @Test
++    void thresholdZeroIsEmptyAndLargeThresholdReturnsAllParts() throws Exception {
++        mvc.perform(get("/api/parts/low-stock?threshold=0")).andExpect(status().isOk())
++                .andExpect(jsonPath("$.length()").value(0));
++        assertEquals(List.of("VALVE-01", "BELT-01", "FILTER-01"), skus(body("/api/parts/low-stock?threshold=1000")));
++        assertEquals(List.of("VALVE-01", "BELT-01", "FILTER-01"),
++                skus(body("/api/parts/low-stock?threshold=" + Integer.MAX_VALUE)));
++    }
++
++    // DOD-04
++    @Test
++    void entriesHaveExactlyThreeFieldsMatchingSkuLookup() throws Exception {
++        for (JsonNode entry : body("/api/parts/low-stock?threshold=1000")) {
++            List<String> fields = new ArrayList<>();
++            entry.fieldNames().forEachRemaining(fields::add);
++            assertEquals(Set.of("sku", "name", "availableQuantity"), Set.copyOf(fields));
++            assertEquals(3, fields.size());
++            assertEquals(body("/api/parts/" + entry.get("sku").asText()), entry);
++        }
++    }
++
++    // DOD-05
++    @Test
++    void reflectsLiveStockAfterReserveReleaseAndExpiry() throws Exception {
++        Reservation held = reserveFilter("r1", 3);
++        JsonNode result = body("/api/parts/low-stock?threshold=8");
++        assertTrue(skus(result).contains("FILTER-01"));
++        assertEquals(7, StreamSupport.stream(result.spliterator(), false)
++                .filter(n -> n.get("sku").asText().equals("FILTER-01")).findFirst().orElseThrow()
++                .get("availableQuantity").asInt());
++
++        service.release(held.id(), "owner");
++        assertFalse(skus(body("/api/parts/low-stock?threshold=8")).contains("FILTER-01"));
++
++        Reservation second = reserveFilter("r2", 3);
++        assertTrue(skus(body("/api/parts/low-stock?threshold=8")).contains("FILTER-01"));
++        expireNow(second.id());
++        assertFalse(skus(body("/api/parts/low-stock?threshold=8")).contains("FILTER-01"));
++    }
++
++    // DOD-06
++    @Test
++    void invalidThresholdReturns400NamingThresholdAndChangesNothing() throws Exception {
++        reserveFilter("pre", 1);
++        InventoryState before = store.inventory();
++        String[] invalid = {
++                "/api/parts/low-stock", "/api/parts/low-stock?threshold=", "/api/parts/low-stock?threshold=%20%20",
++                "/api/parts/low-stock?threshold=abc", "/api/parts/low-stock?threshold=1.5",
++                "/api/parts/low-stock?threshold=-1", "/api/parts/low-stock?threshold=99999999999",
++                "/api/parts/low-stock?threshold=%3Cscript%3E"
++        };
++        for (String url : invalid) {
++            mvc.perform(get(url)).andExpect(status().isBadRequest())
++                    .andExpect(jsonPath("$.message").isString())
++                    .andExpect(jsonPath("$.message", containsStringIgnoringCase("threshold")))
++                    .andExpect(jsonPath("$.message", org.hamcrest.Matchers.not(containsStringIgnoringCase("script"))));
++        }
++        assertEquals(before, store.inventory());
++    }
++
++    // DOD-07
++    @Test
++    void repeatedCallsAreIdenticalAndCreateNothing() throws Exception {
++        InventoryState before = store.inventory();
++        String first = mvc.perform(get("/api/parts/low-stock?threshold=6")).andReturn().getResponse().getContentAsString();
++        String second = mvc.perform(get("/api/parts/low-stock?threshold=6")).andReturn().getResponse().getContentAsString();
++        assertEquals(first, second);
++        InventoryState after = store.inventory();
++        assertEquals(before, after);
++        assertTrue(after.reservations().isEmpty());
++        assertTrue(after.requests().isEmpty());
++        assertTrue(after.batchRequests().isEmpty());
++    }
++
++    // DOD-08
++    @Test
++    void mutatingReturnedListDoesNotAlterStoreOrLaterResults() {
++        InventoryState before = store.inventory();
++        List<Part> result = service.lowStock("1000");
++        assertThrows(UnsupportedOperationException.class, () -> result.add(new Part("X", "X", 0)));
++        assertThrows(UnsupportedOperationException.class, result::clear);
++        assertThrows(UnsupportedOperationException.class, () -> result.set(0, new Part("X", "X", 0)));
++        // Returned entries are not the store's own Part instances.
++        for (Part p : result) {
++            assertNotSame(before.parts().get(p.sku()), p);
++            assertEquals(before.parts().get(p.sku()), p);
++        }
++        assertEquals(before, store.inventory());
++        assertEquals(List.of("VALVE-01", "BELT-01", "FILTER-01"),
++                service.lowStock("1000").stream().map(Part::sku).toList());
++    }
++
++    // DOD-09
++    @Test
++    void lowStockPathIsNotSkuLookupAndSkuLookupStillWorks() throws Exception {
++        mvc.perform(get("/api/parts/low-stock?threshold=6")).andExpect(status().isOk())
++                .andExpect(jsonPath("$").isArray());
++        mvc.perform(get("/api/parts/low-stock")).andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.message", containsStringIgnoringCase("threshold")));
++        mvc.perform(get("/api/parts/FILTER-01")).andExpect(status().isOk())
++                .andExpect(jsonPath("$.sku").value("FILTER-01"));
++        mvc.perform(get("/api/parts/UNKNOWN-SKU")).andExpect(status().isNotFound())
++                .andExpect(jsonPath("$.message").isString());
++    }
++
++    // DOD-11
++    @Test
++    void serviceUsesConstructorInjectionAndPomHasNoDatabaseDependency() throws Exception {
++        Constructor<?>[] constructors = ReservationService.class.getDeclaredConstructors();
++        assertEquals(1, constructors.length);
++        assertEquals(2, constructors[0].getParameterCount());
++        for (Field f : ReservationService.class.getDeclaredFields()) {
++            assertNull(f.getAnnotation(org.springframework.beans.factory.annotation.Autowired.class), f.getName());
++            if (!Modifier.isStatic(f.getModifiers())) assertTrue(Modifier.isFinal(f.getModifiers()), f.getName());
++        }
++        Path pom = Path.of("pom.xml");
++        if (!Files.exists(pom)) pom = Path.of("backend", "pom.xml");
++        String text = Files.readString(pom).toLowerCase();
++        for (String banned : List.of("jdbc", "jpa", "hibernate", "h2database", "mongodb", "postgresql", "mysql",
++                "redis", "<artifactid>h2</artifactid>")) {
++            assertFalse(text.contains(banned), banned);
++        }
++    }
++}
+diff --git a/pipeline/decisions/feature-5-decisions.md b/pipeline/decisions/feature-5-decisions.md
+new file mode 100644
+index 0000000..c71158b
+--- /dev/null
++++ b/pipeline/decisions/feature-5-decisions.md
+@@ -0,0 +1,7 @@
++# Feature 5 — Implementation Record
++
++- `GET /api/parts/low-stock?threshold=N` lives in `ReservationController`; the literal path wins over `/api/parts/{sku}`.
++- Assumptions A1–A4, Q1 and Q2 are implemented as written in the spec, pending human approval: strictly below, non-negative integer, lazy expiry under the `MockDataStore` lock, `int` range, empty match is 200 `[]`.
++- The threshold is taken as a raw string and accepted only if it is ASCII digits that fit in `int`. Missing, blank, signed, decimal, non-numeric or overflowing values return 400 `{"message":"Threshold must be a non-negative integer"}`; raw input is never echoed. Validation runs before the store is read.
++- Results are sorted by `availableQuantity` then SKU and returned as fresh `Part` copies. No records are written and no stock changes beyond existing lazy expiry.
++- The 45-minute travel buffer is not used as a stock value.
+diff --git a/pipeline/features/feature-5-low-stock-parts-query.md b/pipeline/features/feature-5-low-stock-parts-query.md
+new file mode 100644
+index 0000000..f353c4c
+--- /dev/null
++++ b/pipeline/features/feature-5-low-stock-parts-query.md
+@@ -0,0 +1,49 @@
++# Feature 5 — Low-Stock Parts Query
++
++| Field | Value |
++|---|---|
++| **Status** | Candidate-built / in progress — awaiting human spec approval |
++| **One-line intent** | Let a dispatcher list parts whose available quantity is below a threshold they supply, through a read-only backend endpoint. |
++| **Depends on** | Feature 2 decisions **“Local API contract”** and **“Local operation”** in `pipeline/decisions/feature-2-decisions.md`: a part's `availableQuantity` as exposed by `GET /api/parts` (seeded `FILTER-01` 10, `BELT-01` 5, `VALVE-01` 0), 15-minute lazy hold expiry under the `MockDataStore` lock, and `{"message":"..."}` error bodies with 400 for invalid input. Also honours the Feature 1 **45-minute travel-buffer decision**, which is a scheduling value and is never used as a stock quantity. |
++| **In scope** | **User story:** As a dispatcher, I can supply a threshold and see which parts have fewer units available than that threshold. Add one read-only `GET` endpoint under `/api/parts` taking a required integer `threshold` query parameter and returning, as `ResponseEntity`, the parts whose current `availableQuantity` is strictly less than the threshold. Each entry has `sku`, `name` and `availableQuantity`, the same shape as the existing catalogue. Results are sorted by `availableQuantity` ascending, then SKU, and read the same in-memory store and lock as Feature 2, so quantities are the live available quantity after holds and lazy expiry. Invalid or missing threshold returns 400 with an error body. |
++| **Out of scope** | Low-stock alerts or notifications, stored or default thresholds, replenishment, purchasing or backorders, any write, reserve, confirm or release change, new or changed part fields (no `quantityOnHand`), pagination or filtering by name or SKU, frontend UI, MCP tool or resource changes, authentication, and any change to existing endpoints, seed data, scheduling or the 45-minute buffer. |
++| **Definition of Done** | See the `## Definition of Done` checklist below. |
++
++## Assumptions and open questions (for human approval)
++
++- **Assumption A1:** "Below" means strictly less than the threshold; a part whose available quantity equals the threshold is excluded.
++- **Assumption A2:** The threshold must be a non-negative integer. Zero is valid and returns an empty list, since available stock is never negative. Negative, non-numeric, decimal or missing values return 400.
++- **Assumption A3:** The path is `GET /api/parts/low-stock?threshold=N`. This must not be captured by `GET /api/parts/{sku}`.
++- **Assumption A4:** Running the existing lazy-expiry bookkeeping on this read is acceptable, as it is for Feature 2's availability and job-reservation reads. Expiry only restores stock for holds already due, and the endpoint creates no reservation.
++- **Open question Q1:** No upper bound on the threshold is specified. It is assumed that any integer within `int` range is accepted.
++- **Open question Q2:** An empty match returns 200 with `[]`, not 404. This is assumed, not approved.
++
++## Definition of Done
++
++- `GET /api/parts/low-stock?threshold=6` against fresh seed data returns 200 with exactly `BELT-01` (5) and `VALVE-01` (0), ordered `VALVE-01` then `BELT-01`.
++- A part whose available quantity equals the threshold is excluded: with threshold 5, `BELT-01` is absent and only `VALVE-01` is returned.
++- Threshold 0 returns 200 and `[]`. A threshold above every available quantity (for example 1000) returns all seeded parts.
++- Each returned entry contains exactly `sku`, `name` and `availableQuantity`, and the values equal those from `GET /api/parts/{sku}` for the same SKU.
++- After a successful reservation reduces `FILTER-01` from 10 to 7, threshold 8 includes `FILTER-01` with 7. After release or 15-minute expiry restores it, threshold 8 no longer includes it.
++- A missing, blank, non-numeric, decimal or negative `threshold` returns 400 with a `{"message":"..."}` body naming the threshold, and no store state changes.
++- Calling the endpoint repeatedly with the same threshold and no intervening writes returns identical results, and it creates no reservation, changes no stock and records no request.
++- Mutating the returned list or its entries does not alter the store's parts or the result of a later call.
++- `GET /api/parts/low-stock` is not interpreted as a SKU lookup, and `GET /api/parts/{sku}` still returns 200 for a known SKU and 404 for an unknown SKU.
++- Existing Feature 2 tests, Feature 1 scheduling and 45-minute-buffer regression tests, and the Feature 3 and 4 reads pass unchanged.
++- No new database or external-service dependency is added, the service uses constructor injection, and no frontend or MCP files change.
++
++## Review profile
++
++- **AC-2:** The highest-risk failure path is an invalid, missing or malformed threshold, or a failure during the read. It must return 400 or an error without mutating parts, reservations or request records, and without returning a partially built list. Inspect that validation runs before the store is read and that the endpoint performs no stock or reservation writes beyond the existing lazy-expiry bookkeeping.
++- **AC-3:** Repeat calls with the same threshold and unchanged state must return identical results, creating nothing. There are no request IDs or idempotency records for this read-only endpoint, so any added record is a Fail. Different thresholds simply give different results, not conflicts. Confirm that a repeat after release or expiry reflects restored stock.
++- **Q-2:** Returned part entries must be copies or immutable views. Callers, including controller serialization or tests, must not be able to mutate the store's `Part` records or the catalogue through the response. Existing parts and reservations are preserved.
++- **S-3:** The threshold must be parsed and validated as a non-negative integer at the boundary, with no injection or reflection of raw input beyond a safe error message. The read must use the shared `MockDataStore` lock so it never sees torn stock during concurrent reserve or release, and it must grant no write capability or over-allocation path.
++- **D-1:** The implementation must match the spec on strictly-below semantics, sort order, the `/api/parts/low-stock` path, the live-available-quantity source and lazy expiry from Feature 2's decisions, and no use of travel time as stock. Check the spec, `pipeline/decisions/feature-2-decisions.md` and the code agree. Treat any unapproved resolution of A1–A4, Q1 or Q2 as Needs Human Decision.
++- **D-2:** Existing contracts must stay intact: `GET /api/parts`, `GET /api/parts/{sku}`, the reservation, batch, confirm and release endpoints, their `ApiError` shapes and status codes, the Angular reservation screen, the MCP `get_part_stock` and catalogue resource, and Feature 1 scheduling and its 45-minute buffer. No alerts, UI, MCP, replenishment or other unapproved scope may be introduced.
++
++## Artifacts this feature touches
++
++- `backend/src/main/java/com/serviceforge/controller/ReservationController.java` — `GET /api/parts/low-stock`.
++- `backend/src/main/java/com/serviceforge/service/ReservationService.java` — `lowStock` and threshold parsing.
++- `pipeline/decisions/feature-5-decisions.md` — implementation record.
++- Tests: <filled in later, by the tester agent>

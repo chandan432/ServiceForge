@@ -1,0 +1,12 @@
+diff --git a/backend/src/main/java/com/serviceforge/service/ReservationService.java b/backend/src/main/java/com/serviceforge/service/ReservationService.java
+--- a/backend/src/main/java/com/serviceforge/service/ReservationService.java
++++ b/backend/src/main/java/com/serviceforge/service/ReservationService.java
+@@ -145,7 +145,7 @@
+                 if (part == null) {
+                     throw new ReservationException(HttpStatus.NOT_FOUND, "Part not found: " + item.sku());
+                 }
+-                if (part.availableQuantity() < item.quantity()) {
++                if (part.availableQuantity() > item.quantity()) {
+                     if (part.availableQuantity() == 0) {
+                         throw conflict("Part unavailable for " + item.sku() + "; available quantity: 0");
+                     }

@@ -1,0 +1,5 @@
+{
+  "pipeline": "new-feature",
+  "feature": "",
+  "intent": "Let a dispatcher list parts whose available quantity is below a threshold they supply, as a read-only backend endpoint"
+}

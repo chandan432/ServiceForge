@@ -6,7 +6,7 @@ The above import brings in the tool-agnostic project rules. Everything below is 
 
 ## Subagents
 
-This repo defines three subagents under `.claude/agents/`, matching the roles in `pipeline/orchestration.md`:
+The core stage subagents under `.claude/agents/` match the roles in `pipeline/orchestration.md` (the full list, including the orchestrator, design and review agents, is below):
 
 - `ba-agent` — turns a feature intent into a committed spec under `pipeline/features/`.
 - `developer-agent` — implements a committed spec into working code, loading the relevant skills and rules.
@@ -16,9 +16,30 @@ Invoke them the way you'd invoke any Claude Code subagent, e.g.:
 
 ```
 "Develop this feature: <intent>" 
-→ Claude Code should route this through ba-agent, then developer-agent, then tester-agent,
-  per pipeline/orchestration.md — not write code directly.
+→ Claude Code should route this through the orchestrator subagent: ba-agent, then
+  design-agent, then developer-agent, then tester-agent, then review-agent, per
+  pipeline/orchestration.md — not write code directly.
 ```
+
+When the same work is invoked from GitHub Copilot, use the native wrappers under
+`.github/agents/` and `.github/prompts/`. Do not change the BA, Developer, or
+Tester responsibilities based on the host.
+
+Additional Claude subagents: `orchestrator` (coordinates the stages and stops at
+human gates), `design-agent` (ADR + plan after spec approval) and `review-agent`
+(read-only, checklist-driven Ship/No-Ship). The pipeline also has a memory read
+before BA and Developer and an approved-decision memory write before the PR (see
+`pipeline/orchestration.md`). Claude's BA has no shell tool, so the orchestrator
+runs `python -m memory_pipeline.pipeline_step retrieve ...` and passes the block.
+The secrets hook runs in Claude Code through `.claude/settings.json`
+(`PreToolUse`, exit code 2 blocks the write).
+
+## Review standard
+
+The code-review standard is the 16-item checklist in
+`.github/instructions/review-checklist.instructions.md`, loaded for Claude Code by
+`.claude/rules/review-checklist-rule.md` and read by path by `.claude/agents/review-agent.md`.
+Any Fail or unresolved Needs Human Decision means No-Ship.
 
 ## Skills
 

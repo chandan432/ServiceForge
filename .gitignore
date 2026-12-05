@@ -11,3 +11,14 @@ frontend/.angular/
 .DS_Store
 *.log
 Session-A2.pptx
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Pipeline runner output (runs, worktrees); curated evidence is copied to docs/evidence/
+.pipeline-runs/
+
+# Local training materials (slides, handouts); kept out of the repository
+training/

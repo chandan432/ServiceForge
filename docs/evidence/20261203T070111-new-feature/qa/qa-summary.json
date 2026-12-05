@@ -1,0 +1,105 @@
+{
+  "backend": {
+    "tests": 50,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "exitCode": 0
+  },
+  "nodeSuites": [
+    {
+      "suite": "frontend/test/feature-2-screen.test.cjs",
+      "code": 0
+    },
+    {
+      "suite": "dispatcher-mcp/test/feature-4.test.mjs",
+      "code": 0
+    }
+  ],
+  "dodItems": 11,
+  "traceability": [
+    {
+      "id": "DOD-01",
+      "refs": [
+        "Feature5LowStockDefinitionOfDoneTest#threshold6ReturnsValveThenBeltOnFreshSeed"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-02",
+      "refs": [
+        "Feature5LowStockDefinitionOfDoneTest#partEqualToThresholdIsExcluded"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-03",
+      "refs": [
+        "Feature5LowStockDefinitionOfDoneTest#thresholdZeroIsEmptyAndLargeThresholdReturnsAllParts"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-04",
+      "refs": [
+        "Feature5LowStockDefinitionOfDoneTest#entriesHaveExactlyThreeFieldsMatchingSkuLookup"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-05",
+      "refs": [
+        "Feature5LowStockDefinitionOfDoneTest#reflectsLiveStockAfterReserveReleaseAndExpiry"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-06",
+      "refs": [
+        "Feature5LowStockDefinitionOfDoneTest#invalidThresholdReturns400NamingThresholdAndChangesNothing"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-07",
+      "refs": [
+        "Feature5LowStockDefinitionOfDoneTest#repeatedCallsAreIdenticalAndCreateNothing"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-08",
+      "refs": [
+        "Feature5LowStockDefinitionOfDoneTest#mutatingReturnedListDoesNotAlterStoreOrLaterResults"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-09",
+      "refs": [
+        "Feature5LowStockDefinitionOfDoneTest#lowStockPathIsNotSkuLookupAndSkuLookupStillWorks"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-10",
+      "refs": [
+        "Feature2RestDefinitionOfDoneTest",
+        "Feature2DefinitionOfDoneTest",
+        "Feature3DispatchDefinitionOfDoneTest",
+        "Feature4AvailabilityRegressionTest",
+        "TechnicianAvailabilityServiceTest",
+        "JobControllerTest"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "DOD-11",
+      "refs": [
+        "Feature5LowStockDefinitionOfDoneTest#serviceUsesConstructorInjectionAndPomHasNoDatabaseDependency"
+      ],
+      "status": "pass"
+    }
+  ],
+  "problems": []
+}

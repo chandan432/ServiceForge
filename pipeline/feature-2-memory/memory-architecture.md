@@ -26,7 +26,7 @@ Inputs:
 - [Booking rule](../rules/no-overlap-booking.md).
 - [Feature 2 requirements](../features/feature-2-parts-reservation.md).
 - [Proposed A3 architecture](../feature-2-planning/architecture-adr.md).
-- [B1/B2 assignment](../../ModuleB/assignments/Memory%20Management_Home%20Task.xlsx).
+- [B1/B2 assignment](../../training/ModuleB/assignments/Memory%20Management_Home%20Task.xlsx) (local training material, not committed).
 
 Feature 2 remains unimplemented. Its proposed 15-minute expiry, shared lock,
 and release permissions must not be recalled as approved requirements. The

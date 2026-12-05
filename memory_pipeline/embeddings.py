@@ -54,10 +54,9 @@ class LocalMiniLM:
             ) from exc
         self._library_version = sentence_transformers.__version__
         self._model = SentenceTransformer(EMBEDDING_MODEL)
+        # Model-card metadata varies with unpinned transformers versions, so it is
+        # not part of the identity; a different identity makes stored vectors unusable.
         self.revision = f"{EMBEDDING_MODEL}@{self._library_version}"
-        config = getattr(getattr(self._model, "model_card_data", None), "base_model", None)
-        if config:
-            self.revision = f"{self.revision};card={config}"
 
     def embed(self, texts: list) -> list:
         vectors = self._model.encode(texts, normalize_embeddings=True)

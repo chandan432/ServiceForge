@@ -1,0 +1,604 @@
+diff --git a/backend/src/main/java/com/serviceforge/controller/ReservationController.java b/backend/src/main/java/com/serviceforge/controller/ReservationController.java
+index d25b158..06ba8b5 100644
+--- a/backend/src/main/java/com/serviceforge/controller/ReservationController.java
++++ b/backend/src/main/java/com/serviceforge/controller/ReservationController.java
+@@ -1,7 +1,9 @@
+ package com.serviceforge.controller;
+ 
+ import com.serviceforge.dto.ApiError;
++import com.serviceforge.dto.ReservePartItem;
+ import com.serviceforge.dto.ReservePartRequest;
++import com.serviceforge.dto.ReservePartsRequest;
+ import com.serviceforge.service.ReservationException;
+ import com.serviceforge.service.ReservationService;
+ import com.fasterxml.jackson.databind.JsonNode;
+@@ -17,6 +19,9 @@ import org.springframework.web.bind.annotation.RequestBody;
+ import org.springframework.web.bind.annotation.RestController;
+ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+ 
++import java.util.ArrayList;
++import java.util.List;
++
+ @RestController
+ public class ReservationController {
+     private final ReservationService service;
+@@ -54,6 +59,27 @@ public class ReservationController {
+         return ResponseEntity.status(outcome.created() ? 201 : 200).body(outcome.result());
+     }
+ 
++    @PostMapping("/api/reservations/batch")
++    public ResponseEntity<?> reserveBatch(@RequestBody JsonNode body) {
++        if (!body.isObject()) throw invalid();
++        JsonNode job = body.get("jobId");
++        JsonNode itemsNode = body.get("items");
++        if (job == null || !job.isIntegralNumber() || !job.canConvertToLong()
++                || itemsNode == null || !itemsNode.isArray()) throw invalid();
++        List<ReservePartItem> items = new ArrayList<>();
++        for (JsonNode item : itemsNode) {
++            if (!item.isObject()) throw invalid();
++            JsonNode quantity = item.get("quantity");
++            if (quantity == null || !quantity.isIntegralNumber() || !quantity.canConvertToInt()) throw invalid();
++            items.add(new ReservePartItem(text(item, "sku", false), quantity.intValue()));
++        }
++        ReservePartsRequest request = new ReservePartsRequest(
++                text(body, "requestId", false), job.longValue(), items, text(body, "user", false),
++                text(body, "notes", true));
++        ReservationService.BatchReserveOutcome outcome = service.reserveBatch(request);
++        return ResponseEntity.status(outcome.created() ? 201 : 200).body(outcome.result());
++    }
++
+     @PostMapping("/api/reservations/{id}/confirm")
+     public ResponseEntity<?> confirm(@PathVariable String id) {
+         return ResponseEntity.ok(service.confirm(id));
+diff --git a/backend/src/main/java/com/serviceforge/data/MockDataStore.java b/backend/src/main/java/com/serviceforge/data/MockDataStore.java
+index fbe5be4..76f6ae3 100644
+--- a/backend/src/main/java/com/serviceforge/data/MockDataStore.java
++++ b/backend/src/main/java/com/serviceforge/data/MockDataStore.java
+@@ -6,6 +6,7 @@ import com.serviceforge.model.Technician;
+ import com.serviceforge.model.Part;
+ import com.serviceforge.model.Reservation;
+ import com.serviceforge.dto.ReservePartRequest;
++import com.serviceforge.dto.ReservePartsRequest;
+ import jakarta.annotation.PostConstruct;
+ import org.springframework.stereotype.Component;
+ 
+@@ -29,17 +30,24 @@ public class MockDataStore {
+     private final List<Job> jobs = new ArrayList<>();
+     private final AtomicLong jobIdSequence = new AtomicLong(1);
+     public record RequestResult(ReservePartRequest request, Reservation original) {}
++    public record BatchRequestResult(ReservePartsRequest request, List<Reservation> original) {
++        public BatchRequestResult {
++            original = List.copyOf(original);
++        }
++    }
+     public record InventoryState(Map<String, Part> parts, Map<String, Reservation> reservations,
+-                                 Map<String, RequestResult> requests) {
++                                 Map<String, RequestResult> requests,
++                                 Map<String, BatchRequestResult> batchRequests) {
+         public InventoryState {
+             parts = Map.copyOf(parts);
+             reservations = Map.copyOf(reservations);
+             requests = Map.copyOf(requests);
++            batchRequests = Map.copyOf(batchRequests);
+         }
+     }
+ 
+     // Access and replacement are performed only while synchronized on this store.
+-    private InventoryState inventory = new InventoryState(Map.of(), Map.of(), Map.of());
++    private InventoryState inventory = new InventoryState(Map.of(), Map.of(), Map.of(), Map.of());
+ 
+     public synchronized InventoryState inventory() {
+         return inventory;
+@@ -54,7 +62,7 @@ public class MockDataStore {
+         inventory = new InventoryState(Map.of(
+                 "FILTER-01", new Part("FILTER-01", "Air filter", 10),
+                 "BELT-01", new Part("BELT-01", "Drive belt", 5),
+-                "VALVE-01", new Part("VALVE-01", "Valve", 0)), Map.of(), Map.of());
++                "VALVE-01", new Part("VALVE-01", "Valve", 0)), Map.of(), Map.of(), Map.of());
+         technicians.add(new Technician(1L, "Jordan Reyes", "North", List.of("HVAC", "Electrical")));
+         technicians.add(new Technician(2L, "Priya Nair", "South", List.of("Plumbing", "HVAC")));
+         technicians.add(new Technician(3L, "Sam Okafor", "East", List.of("Electrical", "Appliance")));
+diff --git a/backend/src/main/java/com/serviceforge/dto/BatchReservationResult.java b/backend/src/main/java/com/serviceforge/dto/BatchReservationResult.java
+new file mode 100644
+index 0000000..866c423
+--- /dev/null
++++ b/backend/src/main/java/com/serviceforge/dto/BatchReservationResult.java
+@@ -0,0 +1,9 @@
++package com.serviceforge.dto;
++
++import java.util.List;
++
++public record BatchReservationResult(List<ReservationResult> reservations) {
++    public BatchReservationResult {
++        reservations = List.copyOf(reservations);
++    }
++}
+diff --git a/backend/src/main/java/com/serviceforge/dto/ReservePartItem.java b/backend/src/main/java/com/serviceforge/dto/ReservePartItem.java
+new file mode 100644
+index 0000000..fa1e7ab
+--- /dev/null
++++ b/backend/src/main/java/com/serviceforge/dto/ReservePartItem.java
+@@ -0,0 +1,3 @@
++package com.serviceforge.dto;
++
++public record ReservePartItem(String sku, Integer quantity) {}
+diff --git a/backend/src/main/java/com/serviceforge/dto/ReservePartsRequest.java b/backend/src/main/java/com/serviceforge/dto/ReservePartsRequest.java
+new file mode 100644
+index 0000000..7fdb5bc
+--- /dev/null
++++ b/backend/src/main/java/com/serviceforge/dto/ReservePartsRequest.java
+@@ -0,0 +1,6 @@
++package com.serviceforge.dto;
++
++import java.util.List;
++
++public record ReservePartsRequest(String requestId, Long jobId, List<ReservePartItem> items,
++                                  String user, String notes) {}
+diff --git a/backend/src/main/java/com/serviceforge/service/ReservationService.java b/backend/src/main/java/com/serviceforge/service/ReservationService.java
+index 3bd03ac..891d1d3 100644
+--- a/backend/src/main/java/com/serviceforge/service/ReservationService.java
++++ b/backend/src/main/java/com/serviceforge/service/ReservationService.java
+@@ -1,10 +1,14 @@
+ package com.serviceforge.service;
+ 
+ import com.serviceforge.data.MockDataStore;
++import com.serviceforge.data.MockDataStore.BatchRequestResult;
+ import com.serviceforge.data.MockDataStore.InventoryState;
+ import com.serviceforge.data.MockDataStore.RequestResult;
++import com.serviceforge.dto.BatchReservationResult;
++import com.serviceforge.dto.ReservePartItem;
+ import com.serviceforge.dto.ReservationResult;
+ import com.serviceforge.dto.ReservePartRequest;
++import com.serviceforge.dto.ReservePartsRequest;
+ import com.serviceforge.model.Job;
+ import com.serviceforge.model.JobStatus;
+ import com.serviceforge.model.Part;
+@@ -15,9 +19,12 @@ import org.springframework.stereotype.Service;
+ 
+ import java.time.Duration;
+ import java.time.Instant;
++import java.util.ArrayList;
+ import java.util.HashMap;
++import java.util.HashSet;
+ import java.util.List;
+ import java.util.Map;
++import java.util.Set;
+ import java.util.UUID;
+ 
+ @Service
+@@ -74,6 +81,9 @@ public class ReservationService {
+             Instant now = Instant.now();
+             expireDue(now);
+             InventoryState state = store.inventory();
++            if (state.batchRequests().containsKey(request.requestId())) {
++                throw conflict("Request ID was already used for a batch reservation");
++            }
+             RequestResult prior = state.requests().get(request.requestId());
+             if (prior != null) {
+                 if (!prior.request().equals(request)) throw conflict("Request ID was already used with different content");
+@@ -97,13 +107,70 @@ public class ReservationService {
+             reservations.put(reservation.id(), reservation);
+             Map<String, RequestResult> requests = new HashMap<>(state.requests());
+             requests.put(request.requestId(), new RequestResult(request, reservation));
+-            InventoryState next = new InventoryState(parts, reservations, requests);
++            InventoryState next = new InventoryState(parts, reservations, requests, state.batchRequests());
+             ReservationResult result = new ReservationResult(reservation, reservation.status());
+             store.publishInventory(next);
+             return new ReserveOutcome(result, true);
+         }
+     }
+ 
++    public record BatchReserveOutcome(BatchReservationResult result, boolean created) {}
++
++    public BatchReserveOutcome reserveBatch(ReservePartsRequest request) {
++        ReservePartsRequest validated = validateBatch(request);
++        synchronized (store) {
++            Instant now = Instant.now();
++            expireDue(now);
++            InventoryState state = store.inventory();
++            if (state.requests().containsKey(validated.requestId())) {
++                throw conflict("Request ID was already used for a single-part reservation");
++            }
++            BatchRequestResult prior = state.batchRequests().get(validated.requestId());
++            if (prior != null) {
++                if (!prior.request().equals(validated)) {
++                    throw conflict("Request ID was already used with different content");
++                }
++                return new BatchReserveOutcome(batchResult(prior.original(), state), false);
++            }
++
++            Job job = findJob(validated.jobId());
++            if (job.getStatus() != JobStatus.SCHEDULED) throw conflict("Job is not scheduled");
++
++            Map<String, Part> parts = new HashMap<>(state.parts());
++            Map<String, Reservation> reservations = new HashMap<>(state.reservations());
++            List<Reservation> originals = new ArrayList<>();
++            for (ReservePartItem item : validated.items()) {
++                Part part = parts.get(item.sku());
++                if (part == null) {
++                    throw new ReservationException(HttpStatus.NOT_FOUND, "Part not found: " + item.sku());
++                }
++                if (part.availableQuantity() < item.quantity()) {
++                    if (part.availableQuantity() == 0) {
++                        throw conflict("Part unavailable for " + item.sku() + "; available quantity: 0");
++                    }
++                    throw conflict("Insufficient stock for " + item.sku() + "; available quantity: "
++                            + part.availableQuantity() + ", short quantity: "
++                            + (item.quantity() - part.availableQuantity()));
++                }
++
++                Reservation reservation = new Reservation(UUID.randomUUID().toString(), validated.jobId(),
++                        item.sku(), item.quantity(), validated.user(), validated.requestId(), now,
++                        now.plus(HOLD_DURATION), validated.notes(), ReservationStatus.HELD);
++                parts.put(part.sku(), new Part(part.sku(), part.name(),
++                        part.availableQuantity() - item.quantity()));
++                reservations.put(reservation.id(), reservation);
++                originals.add(reservation);
++            }
++
++            Map<String, BatchRequestResult> batchRequests = new HashMap<>(state.batchRequests());
++            batchRequests.put(validated.requestId(), new BatchRequestResult(validated, originals));
++            InventoryState next = new InventoryState(parts, reservations, state.requests(), batchRequests);
++            BatchReservationResult result = batchResult(originals, next);
++            store.publishInventory(next);
++            return new BatchReserveOutcome(result, true);
++        }
++    }
++
+     public Reservation confirm(String id) {
+         requireText(id, "Reservation ID");
+         synchronized (store) {
+@@ -131,7 +198,8 @@ public class ReservationService {
+             Reservation confirmed = reservation.withStatus(ReservationStatus.CONFIRMED);
+             Map<String, Reservation> reservations = new HashMap<>(state.reservations());
+             reservations.put(confirmed.id(), confirmed);
+-            InventoryState next = new InventoryState(state.parts(), reservations, state.requests());
++            InventoryState next = new InventoryState(state.parts(), reservations, state.requests(),
++                    state.batchRequests());
+             Instant finalizedAt = Instant.now();
+             if (!finalizedAt.isBefore(reservation.expiresAt())) {
+                 expireDue(finalizedAt);
+@@ -175,7 +243,8 @@ public class ReservationService {
+                 changed = true;
+             }
+         }
+-        if (changed) store.publishInventory(new InventoryState(parts, reservations, state.requests()));
++        if (changed) store.publishInventory(new InventoryState(parts, reservations, state.requests(),
++                state.batchRequests()));
+     }
+ 
+     private void publishRelease(InventoryState state, Reservation reservation) {
+@@ -185,7 +254,41 @@ public class ReservationService {
+                 Math.addExact(part.availableQuantity(), reservation.quantity())));
+         Map<String, Reservation> reservations = new HashMap<>(state.reservations());
+         reservations.put(reservation.id(), reservation);
+-        store.publishInventory(new InventoryState(parts, reservations, state.requests()));
++        store.publishInventory(new InventoryState(parts, reservations, state.requests(), state.batchRequests()));
++    }
++
++    private static ReservePartsRequest validateBatch(ReservePartsRequest request) {
++        if (request == null) throw bad("Request is required");
++        requireText(request.requestId(), "Request ID");
++        requireId(request.jobId());
++        requireText(request.user(), "User");
++        if (request.items() == null || request.items().isEmpty()) {
++            throw bad("At least one part item is required");
++        }
++        Set<String> skus = new HashSet<>();
++        List<ReservePartItem> items = new ArrayList<>();
++        for (ReservePartItem item : request.items()) {
++            if (item == null) throw bad("Part item is required");
++            requireText(item.sku(), "SKU");
++            if (item.quantity() == null || item.quantity() <= 0) {
++                throw bad("Quantity for " + item.sku() + " must be positive");
++            }
++            if (!skus.add(item.sku())) throw bad("Duplicate SKU in batch: " + item.sku());
++            items.add(item);
++        }
++        return new ReservePartsRequest(request.requestId(), request.jobId(), List.copyOf(items),
++                request.user(), request.notes());
++    }
++
++    private static BatchReservationResult batchResult(List<Reservation> originals, InventoryState state) {
++        List<ReservationResult> results = originals.stream().map(original -> {
++            Reservation current = state.reservations().get(original.id());
++            if (current == null) {
++                throw new IllegalStateException("Batch reservation is missing an item: " + original.id());
++            }
++            return new ReservationResult(original, current.status());
++        }).toList();
++        return new BatchReservationResult(results);
+     }
+ 
+     private Job findJob(Long id) {
+diff --git a/backend/src/test/java/com/serviceforge/controller/Feature2RestDefinitionOfDoneTest.java b/backend/src/test/java/com/serviceforge/controller/Feature2RestDefinitionOfDoneTest.java
+index 2110bc2..d5e3ef6 100644
+--- a/backend/src/test/java/com/serviceforge/controller/Feature2RestDefinitionOfDoneTest.java
++++ b/backend/src/test/java/com/serviceforge/controller/Feature2RestDefinitionOfDoneTest.java
+@@ -75,4 +75,43 @@ class Feature2RestDefinitionOfDoneTest {
+         mvc.perform(get("/api/jobs/1/reservations")).andExpect(status().isOk())
+                 .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].requestId").value("http"));
+     }
++
++    @Test
++    void batchEndpointReturnsAllReservationsAndDoesNotPartiallyMutateOnFailure() throws Exception {
++        String batch = "{\"requestId\":\"batch-http\",\"jobId\":1,\"user\":\"u\","
++                + "\"items\":[{\"sku\":\"FILTER-01\",\"quantity\":2},"
++                + "{\"sku\":\"BELT-01\",\"quantity\":1}]}";
++        mvc.perform(post("/api/reservations/batch").contentType(MediaType.APPLICATION_JSON).content(batch))
++                .andExpect(status().isCreated())
++                .andExpect(jsonPath("$.reservations.length()").value(2))
++                .andExpect(jsonPath("$.reservations[0].currentStatus").value("HELD"));
++        mvc.perform(post("/api/reservations/batch").contentType(MediaType.APPLICATION_JSON).content(batch))
++                .andExpect(status().isOk()).andExpect(jsonPath("$.reservations.length()").value(2));
++
++        String failure = "{\"requestId\":\"batch-failure\",\"jobId\":1,\"user\":\"u\","
++                + "\"items\":[{\"sku\":\"FILTER-01\",\"quantity\":2},"
++                + "{\"sku\":\"VALVE-01\",\"quantity\":1}]}";
++        mvc.perform(post("/api/reservations/batch").contentType(MediaType.APPLICATION_JSON).content(failure))
++                .andExpect(status().isConflict()).andExpect(jsonPath("$.message", containsString("VALVE-01")));
++        mvc.perform(get("/api/parts/FILTER-01")).andExpect(status().isOk())
++                .andExpect(jsonPath("$.availableQuantity").value(8));
++        mvc.perform(get("/api/jobs/1/reservations")).andExpect(status().isOk())
++                .andExpect(jsonPath("$.length()").value(2));
++    }
++
++    @Test
++    void batchEndpointRejectsMalformedAndDuplicateSkuItems() throws Exception {
++        String[] invalid = {
++                "[]", "{}", "{\"requestId\":\"x\",\"jobId\":1,\"user\":\"u\",\"items\":[]}",
++                "{\"requestId\":\"x\",\"jobId\":1,\"user\":\"u\",\"items\":[{\"sku\":\"FILTER-01\",\"quantity\":1.5}]}"
++        };
++        for (String body : invalid) {
++            mvc.perform(post("/api/reservations/batch").contentType(MediaType.APPLICATION_JSON).content(body))
++                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").isString());
++        }
++        String duplicate = "{\"requestId\":\"x\",\"jobId\":1,\"user\":\"u\",\"items\":["
++                + "{\"sku\":\"FILTER-01\",\"quantity\":1},{\"sku\":\"FILTER-01\",\"quantity\":2}]}";
++        mvc.perform(post("/api/reservations/batch").contentType(MediaType.APPLICATION_JSON).content(duplicate))
++                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message", containsString("Duplicate SKU")));
++    }
+ }
+diff --git a/backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java b/backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java
+index 4731c55..855880a 100644
+--- a/backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java
++++ b/backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java
+@@ -2,7 +2,9 @@ package com.serviceforge.service;
+ 
+ import com.serviceforge.data.MockDataStore;
+ import com.serviceforge.data.MockDataStore.InventoryState;
++import com.serviceforge.dto.ReservePartItem;
+ import com.serviceforge.dto.ReservePartRequest;
++import com.serviceforge.dto.ReservePartsRequest;
+ import com.serviceforge.model.JobStatus;
+ import com.serviceforge.model.Part;
+ import com.serviceforge.model.Reservation;
+@@ -11,10 +13,14 @@ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+ import org.springframework.http.HttpStatus;
+ 
++import java.io.IOException;
++import java.nio.file.Files;
++import java.nio.file.Path;
+ import java.time.Duration;
+ import java.time.Instant;
+ import java.time.LocalDateTime;
+ import java.util.HashMap;
++import java.util.List;
+ import java.util.Map;
+ import java.util.concurrent.CountDownLatch;
+ import java.util.concurrent.Executors;
+@@ -65,7 +71,8 @@ class Feature2DefinitionOfDoneTest {
+                     r.requestId(), expiresAt.minus(Duration.ofMinutes(15)), expiresAt, r.notes(), r.status());
+             Map<String, Reservation> reservations = new HashMap<>(state.reservations());
+             reservations.put(id, adjusted);
+-            store.publishInventory(new InventoryState(state.parts(), reservations, state.requests()));
++            store.publishInventory(new InventoryState(state.parts(), reservations, state.requests(),
++                    state.batchRequests()));
+             return adjusted;
+         }
+     }
+@@ -157,6 +164,72 @@ class Feature2DefinitionOfDoneTest {
+         assertEquals(2, service.forJob(1L).size());
+     }
+ 
++    @Test
++    void batchReservesDistinctPartsAtomicallyAndTracksItemLifecycles() {
++        ReservePartsRequest request = batchRequest("batch", List.of(
++                new ReservePartItem("FILTER-01", 2), new ReservePartItem("BELT-01", 1)));
++        var created = service.reserveBatch(request);
++        assertTrue(created.created());
++        assertEquals(2, created.result().reservations().size());
++        assertEquals(8, service.availability("FILTER-01").availableQuantity());
++        assertEquals(4, service.availability("BELT-01").availableQuantity());
++
++        Reservation filter = created.result().reservations().get(0).originalResult();
++        Reservation belt = created.result().reservations().get(1).originalResult();
++        assertNotEquals(filter.id(), belt.id());
++        assertFalse(service.reserveBatch(request).created());
++        error(HttpStatus.CONFLICT, () -> service.reserveBatch(batchRequest("batch", List.of(
++                new ReservePartItem("FILTER-01", 3), new ReservePartItem("BELT-01", 1)))));
++        error(HttpStatus.CONFLICT, () -> service.reserveBatch(batchRequest("batch", List.of(
++                new ReservePartItem("BELT-01", 1), new ReservePartItem("FILTER-01", 2)))));
++
++        service.release(filter.id(), "owner");
++        assertEquals(ReservationStatus.CONFIRMED, service.confirm(belt.id()).status());
++        var retry = service.reserveBatch(request);
++        assertEquals(ReservationStatus.RELEASED, retry.result().reservations().get(0).currentStatus());
++        assertEquals(ReservationStatus.CONFIRMED, retry.result().reservations().get(1).currentStatus());
++        assertEquals(10, service.availability("FILTER-01").availableQuantity());
++        assertEquals(4, service.availability("BELT-01").availableQuantity());
++    }
++
++    @Test
++    void laterBatchItemFailureDoesNotPublishAnyBatchChanges() {
++        ReservePartsRequest request = batchRequest("late-shortage", List.of(
++                new ReservePartItem("FILTER-01", 2), new ReservePartItem("VALVE-01", 1)));
++        ReservationException failure = error(HttpStatus.CONFLICT, () -> service.reserveBatch(request));
++        assertTrue(failure.getMessage().contains("VALVE-01"));
++        assertEquals(10, service.availability("FILTER-01").availableQuantity());
++        assertEquals(0, service.availability("VALVE-01").availableQuantity());
++        assertTrue(service.forJob(1L).isEmpty());
++        assertTrue(store.inventory().requests().isEmpty());
++        assertTrue(store.inventory().batchRequests().isEmpty());
++
++        error(HttpStatus.NOT_FOUND, () -> service.reserveBatch(batchRequest("late-unknown", List.of(
++                new ReservePartItem("FILTER-01", 2), new ReservePartItem("MISSING", 1)))));
++        assertEquals(10, service.availability("FILTER-01").availableQuantity());
++        assertTrue(service.forJob(1L).isEmpty());
++        assertTrue(store.inventory().requests().isEmpty());
++        assertTrue(store.inventory().batchRequests().isEmpty());
++    }
++
++    @Test
++    void batchRejectsDuplicateSkusAndRequestIdsCannotCrossEndpointTypes() {
++        error(HttpStatus.BAD_REQUEST, () -> service.reserveBatch(batchRequest("duplicate", List.of(
++                new ReservePartItem("FILTER-01", 1), new ReservePartItem("FILTER-01", 2)))));
++        var batch = service.reserveBatch(batchRequest("shared", List.of(new ReservePartItem("FILTER-01", 1))));
++        assertTrue(batch.created());
++        error(HttpStatus.CONFLICT, () -> service.reserve(request("shared", 1)));
++        service.reserve(request("single", 1));
++        error(HttpStatus.CONFLICT, () -> service.reserveBatch(batchRequest("single",
++                List.of(new ReservePartItem("BELT-01", 1)))));
++        assertEquals(8, service.availability("FILTER-01").availableQuantity());
++        assertEquals(5, service.availability("BELT-01").availableQuantity());
++    }
++
++    private ReservePartsRequest batchRequest(String id, java.util.List<ReservePartItem> items) {
++        return new ReservePartsRequest(id, 1L, items, "owner", null);
++    }
++
+     @Test
+     void simultaneousLastUnitRequestsHaveExactlyOneWinner() throws Exception {
+         reserve("initial", 9);
+@@ -320,4 +393,39 @@ class Feature2DefinitionOfDoneTest {
+         assertEquals(ReservationStatus.HELD,
+                 service.reserve(request("new-job", booked.getId(), "FILTER-01", 1, "owner", null)).result().currentStatus());
+     }
++
++    @Test
++    void scheduledJobCanCheckStockReserveAndPassCriticConfirmation() {
++        TechnicianAvailabilityService bookings = new TechnicianAvailabilityService(store);
++        LocalDateTime start = LocalDateTime.now().plusDays(1).withHour(10).withMinute(0).withSecond(0).withNano(0);
++        var job = bookings.bookJob(1L, "Reservation flow", start, start.plusHours(1));
++        assertEquals(JobStatus.SCHEDULED, job.getStatus());
++
++        ReservationCritic flowCritic = spy(new ReservationCritic());
++        ReservationService flowService = new ReservationService(store, flowCritic);
++        assertEquals(10, flowService.availability("FILTER-01").availableQuantity());
++
++        var outcome = flowService.reserve(request("scheduled-flow", job.getId(), "FILTER-01", 3, "owner", null));
++        Reservation held = outcome.result().originalResult();
++        assertTrue(outcome.created());
++        assertEquals(job.getId(), held.jobId());
++        assertEquals(ReservationStatus.HELD, outcome.result().currentStatus());
++        assertEquals(7, flowService.availability("FILTER-01").availableQuantity());
++
++        Reservation confirmed = flowService.confirm(held.id());
++        assertEquals(ReservationStatus.CONFIRMED, confirmed.status());
++        assertEquals(7, flowService.availability("FILTER-01").availableQuantity());
++        verify(flowCritic).passes(eq(held), eq(job), any());
++    }
++
++    @Test
++    void reservationServiceDoesNotDependOnSchedulingBuffer() throws IOException {
++        String source = Files.readString(Path.of(
++                "src/main/java/com/serviceforge/service/ReservationService.java"));
++
++        assertFalse(source.contains("TechnicianAvailabilityService"),
++                "ReservationService must not depend on TechnicianAvailabilityService");
++        assertFalse(source.contains("TRAVEL_BUFFER_MINUTES"),
++                "ReservationService must not reference the scheduling travel-buffer constant");
++    }
+ }
+diff --git a/pipeline/decisions/feature-2-decisions.md b/pipeline/decisions/feature-2-decisions.md
+index f2f9502..0fabe6f 100644
+--- a/pipeline/decisions/feature-2-decisions.md
++++ b/pipeline/decisions/feature-2-decisions.md
+@@ -39,3 +39,30 @@ single process only. Future job-status mutations must use the same store lock.
+ The 45-minute scheduling buffer remains the Feature 1 decision and is not an
+ inventory calculation. B3 must reconcile its simpler request and no-expiry
+ assumptions with this contract; no MCP integration is part of Feature 2.
++
++## Learner-approved C1 batch reservation addendum
++
++To cover the C1 handout's partial mid-reservation failure requirement without
++changing the existing single-part contract:
++
++- Add `POST /api/reservations/batch`; retain `POST /api/reservations`
++  unchanged.
++- Accept one scheduled job, a request ID, user, optional notes, and one or more
++  `{sku, quantity}` items. Reject empty lists, invalid items, and duplicate
++  SKUs.
++- A batch is all-or-nothing. Under the existing `MockDataStore` lock, validate
++  and prepare every line against local copies, then publish stock, per-item
++  reservations, and the batch idempotency result in one state assignment.
++  Failure on any line must leave the pre-operation stock, reservations, and
++  request records unchanged.
++- Success creates one reservation per item. Confirmation and release operate
++  on each reservation independently.
++- A matching retry returns the original reservation for each line and each
++  reservation's current status. Different content, item order, or reuse of
++  the request ID across the single and batch endpoints conflicts.
++- The batch endpoint is backend-only; the Angular screen and MCP
++  `reserve_part_for_job` tool remain single-part.
++
++This behavior was explicitly selected by the learner on 2026-12-02:
++additive endpoint, all-or-nothing, independent reservation lifecycle, duplicate
++SKUs rejected, backend only. Mentor approval is not claimed.
+diff --git a/pipeline/features/feature-2-parts-reservation.md b/pipeline/features/feature-2-parts-reservation.md
+index c4311b1..f0cc203 100644
+--- a/pipeline/features/feature-2-parts-reservation.md
++++ b/pipeline/features/feature-2-parts-reservation.md
+@@ -5,14 +5,15 @@
+ | **Status** | Implementation authorized by the learner using the A3 design; mentor review is separate |
+ | **One-line intent** | Let a dispatcher check stock, reserve parts for an already-scheduled job, confirm the reservation after a critic check, and release it. |
+ | **Depends on** | Feature 1's scheduled job record and its **45-minute travel-buffer decision**. A reservation references an existing scheduled job; it does not book time or change the buffer. |
+-| **In scope** | Check available quantity; reserve one part and positive quantity for a scheduled job; prevent over-reservation; identify retries by request ID; confirm only after a successful reservation critic check; expire holds after 15 minutes; release a reservation; accept job notes as data without allowing them to change rules. Provide the Angular screen and mock authorization described in the A3 architecture. |
+-| **Out of scope** | Backorder creation or fulfillment, partial automatic reservation, purchasing, replenishment, low-stock alerts, editing reservation quantities, changing job schedules, and rebuilding the technician calendar. |
++| **In scope** | Check available quantity; reserve one part and positive quantity for a scheduled job or atomically reserve a batch of distinct parts; prevent over-reservation; identify retries by request ID; confirm only after a successful reservation critic check; expire holds after 15 minutes; release a reservation; accept job notes as data without allowing them to change rules. Provide the Angular screen and mock authorization described in the A3 architecture. The batch API is backend-only in this change. |
++| **Out of scope** | Partial-success processing of a batch, backorder creation or fulfillment, purchasing, replenishment, low-stock alerts, editing reservation quantities, changing job schedules, multi-part UI changes, and rebuilding the technician calendar. |
+ 
+ ## User stories
+ 
+ - As a dispatcher, I can see a part's available quantity and reserve it for a scheduled job.
+ - As a dispatcher, I can confirm a reservation after it passes the critic check and release it when no longer needed.
+ - As a dispatcher, I can retry a request without accidentally creating a duplicate reservation.
++- As a dispatcher, I can reserve multiple distinct parts for one scheduled job atomically, with each resulting reservation managed independently.
+ 
+ ## Definition of Done
+ 
+@@ -32,6 +33,10 @@
+ - A screen allows stock availability, reservation, confirmation, and release through Angular services and displays unavailable and critic-failure results.
+ - Job notes are treated as data and cannot bypass stock or reservation rules.
+ - Existing job scheduling and the 45-minute travel-buffer behavior remain unchanged.
++- **DOD-17 — Atomic batch reservation:** `POST /api/reservations/batch` accepts one job, request ID, user, optional notes, and one or more `{sku, quantity}` items. It validates and prepares every item under the shared store lock, then publishes all stock deductions, reservations, and the idempotency result atomically. If any item is invalid, unknown, or insufficient, no batch reservation or batch request record is published.
++- **DOD-18 — Batch identity validation:** Duplicate SKU lines in a batch are rejected. A request ID cannot be reused across single-part and batch endpoints.
++- **DOD-19 — Batch retry behavior:** A matching retry returns each original reservation and its current status without reserving stock twice. Reusing the request ID for different content is rejected; item order is part of request content.
++- **DOD-20 — Independent item lifecycle:** A successful batch creates one reservation per item, and each reservation can independently be confirmed or released.
+ 
+ **Success metrics:** all sufficient-stock cases reserve the requested quantity; all insufficient-stock cases reserve zero; duplicate retries produce zero additional reservations; repeated release restores stock only once; no scenario produces negative available stock.
+ 
+@@ -64,6 +69,9 @@ those contract differences rather than silently removing either behavior.
+ - `backend/src/main/java/com/serviceforge/model/Reservation.java`
+ - `backend/src/main/java/com/serviceforge/model/ReservationStatus.java`
+ - `backend/src/main/java/com/serviceforge/dto/ReservePartRequest.java`
++- `backend/src/main/java/com/serviceforge/dto/ReservePartItem.java`
++- `backend/src/main/java/com/serviceforge/dto/ReservePartsRequest.java`
++- `backend/src/main/java/com/serviceforge/dto/BatchReservationResult.java`
+ - `backend/src/main/java/com/serviceforge/dto/ReservationResult.java`
+ - `backend/src/main/java/com/serviceforge/service/ReservationService.java`
+ - `backend/src/main/java/com/serviceforge/service/ReservationCritic.java`
+diff --git a/pipeline/features/feature-3-dispatch-data-prerequisites.md b/pipeline/features/feature-3-dispatch-data-prerequisites.md
+index 224e35f..fc5998d 100644
+--- a/pipeline/features/feature-3-dispatch-data-prerequisites.md
++++ b/pipeline/features/feature-3-dispatch-data-prerequisites.md
+@@ -4,7 +4,7 @@
+ |---|---|
+ | **Status** | Candidate-built / in progress |
+ | **One-line intent** | Expose the existing technicians' skills and scheduled jobs' dispatch data for a future local B3 MCP client. |
+-| **Depends on** | Feature 1 decision **“standard travel buffer per job is 45 minutes”** and its half-open interval resolution in `pipeline/decisions/feature-1-decisions.md`; retain `pipeline/rules/no-overlap-booking.md`. Feature 2's eventual reservation data is an integration dependency for B3, not an implemented prerequisite of this build: no Feature 2 decision log exists yet. The learner-approved A3 design in `pipeline/feature-2-planning/architecture-adr.md` includes 15-minute hold expiry and matching retries returning the original result plus current status. |
++| **Depends on** | Feature 1 decision **“standard travel buffer per job is 45 minutes”** and its half-open interval resolution in `pipeline/decisions/feature-1-decisions.md`; retain `pipeline/rules/no-overlap-booking.md`. Feature 2's eventual reservation data is an integration dependency for B3, not an implemented prerequisite of this build: no Feature 2 decision log existed when this spec was approved (it now exists at `pipeline/decisions/feature-2-decisions.md`). The learner-approved A3 design in `pipeline/feature-2-planning/architecture-adr.md` includes 15-minute hold expiry and matching retries returning the original result plus current status. |
+ | **In scope** | **User story:** As a dispatcher using a future local client, I can read technician skills and scheduled job details so I can identify skill matches and inspect current commitments. Extend the existing in-memory technician and job data and backend reads, not a second store. Expose skills on existing technician reads; expose each job's ID, customer name, required skill, window start/end, assigned technician ID and status, using existing job IDs, `startTime`/`endTime` and `technicianId` as the authoritative window and assignment. Provide collection and individual job reads, including jobs created through the existing booking API. **Assumptions for review:** use the existing numeric IDs and local date-time representation; seed skills on the existing technicians (1: HVAC and Electrical; 2: Plumbing and HVAC; 3: Electrical and Appliance) and required skills on existing jobs (1: HVAC; 2: Electrical; 3: Plumbing), without renaming or replacing records. Existing booking requests may omit required skill; expose it as unknown (`null`) rather than infer one. New scheduled jobs may optionally supply a required skill. This feature does not determine whether a technician is qualified or available; later clients must apply Feature 1's rule to current commitments. |
+ | **Out of scope** | MCP server, tools, resources, prompts, host configuration and UI; assignment, reassignment, cancellation or skill enforcement workflows; separate availability calculation or changes to booking semantics; new job or technician catalogue, synthetic B3 IDs or replacement seed data; parts catalogue, reservation API, reservation lifecycle, stock logic, reservation read adapter or parallel reservation store. B3 must later reuse Feature 2's actual data and reconcile its exercise contract with Feature 2; the exercise's no-expiry assumption and simplified reservation request do not override the approved A3 design. No database or external service. **Assumption for review:** reservation data need not be readable until Feature 2 exists, so this feature alone does not complete the B3 dispatch brief. |
+ | **Definition of Done** | 1. `GET /api/technicians` and `GET /api/technicians/{id}` return each existing seed ID, name and region unchanged, plus its assumed skills; an unknown technician still returns 404 with `ApiError`.<br>2. `GET /api/jobs` returns all currently scheduled jobs; `GET /api/jobs/{id}` returns the matching job or 404 with `ApiError` for an unknown ID. Each returned job exposes the existing numeric ID, customer name, status, assigned technician ID, start/end window and required skill, including the assumed seed values. An empty scheduled-job collection returns 200 and an empty array. The list excludes non-scheduled jobs; individual reads expose an existing job's actual status.<br>3. Every seeded job's assignment and window match the same job returned by `GET /api/technicians/{id}/jobs`; a successful new booking appears in both applicable reads without a restart or duplicate record. Existing job response field names and values remain available; any dispatch aliases agree with them.<br>4. A legacy `POST /api/jobs` request without required skill still succeeds when otherwise valid and its returned/read job has `requiredSkill: null`; a valid request with a required skill returns and subsequently reads that same skill. Omission does not infer a skill or change booking eligibility.<br>5. Existing technician/job reads and booking clients retain their prior fields, status codes and error behavior; added fields are additive. Existing scheduling regression tests pass, including different-start overlaps, 45-minute conflicts, exact buffer boundaries, invalid windows and atomic concurrent booking. The new data/read paths do not alter the shared buffer or booking lock.<br>6. Tests exercise the seed mappings, list/detail consistency, unknown IDs, empty list, optional skill and both legacy and enriched booking requests. No parts or reservation implementation, MCP server or UI is added. |

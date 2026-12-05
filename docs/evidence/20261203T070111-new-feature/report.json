@@ -1,0 +1,549 @@
+{
+  "runId": "20261203T070111-new-feature",
+  "pipeline": "new-feature",
+  "status": "escalated",
+  "startedAt": "2026-12-03T07:01:11.439Z",
+  "finishedAt": "2026-12-03T07:06:32.875Z",
+  "elapsedSec": 271,
+  "usage": {
+    "input": 616101,
+    "output": 25638,
+    "cacheRead": 464462,
+    "cacheWrite": 151579,
+    "uncachedInput": 151639,
+    "total": 641739,
+    "aiCredits": 68.19,
+    "requests": 25
+  },
+  "runLimits": {
+    "maxWallClockSec": 2700,
+    "maxTotalTokens": 4000000,
+    "maxAiCredits": 600
+  },
+  "escalation": {
+    "stage": "ship-gate",
+    "kind": "gate",
+    "reason": "review verdict No-Ship; not passing: S-1, S-4, D-1, D-3",
+    "attempts": 1,
+    "nextStep": "A human decides: fix the findings and rerun, or record an explicit risk acceptance. Rerun the gate with node pipeline/runner/run.mjs --resume 20261203T070111-new-feature after changes."
+  },
+  "stages": [
+    {
+      "id": "preflight",
+      "type": "preflight",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 1,
+      "durationSec": 6,
+      "timeoutSec": 180,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "prerequisites present; wiring check passed at 924b01e",
+      "outputs": {},
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "worktree",
+      "type": "worktree",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 1,
+      "durationSec": 0,
+      "timeoutSec": 120,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "isolated worktree on branch pipeline/20261203T070111-new-feature from 924b01e",
+      "outputs": {},
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "memory-read-ba",
+      "type": "memory-read",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 2,
+      "durationSec": 8,
+      "timeoutSec": 300,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "1 records, 81/500 tokens (design scope)",
+      "outputs": {
+        "memoryTokens": 81,
+        "selected": [
+          "mem-7eef0e3dbfa6"
+        ]
+      },
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "ba",
+      "type": "agent",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 2,
+      "durationSec": 44,
+      "timeoutSec": 600,
+      "tokens": 190823,
+      "tokenLimit": 1500000,
+      "uncachedInput": 30746,
+      "cacheRead": 155293,
+      "output": 4784,
+      "aiCredits": 14.02,
+      "summary": "spec pipeline/features/feature-5-low-stock-parts-query.md with 11 DoD items; 7 model calls, 190823 tokens, 14.023 AI credits",
+      "outputs": {
+        "transcript": ".pipeline-runs/20261203T070111-new-feature/ba/attempt-1-transcript.md",
+        "modelCalls": 7,
+        "toolCalls": 14,
+        "hookDenials": [],
+        "permissionDenials": [],
+        "hookEvents": [
+          {
+            "timestamp": "2026-12-03T07:02:02.350Z",
+            "scanned": true,
+            "tool": "create",
+            "findings": [],
+            "argsSha256": "3d1eff31911502dbf9919cd50e47193b7367c506e20758ad6ea700ac4eaf6aff",
+            "decision": "no-objection"
+          },
+          {
+            "timestamp": "2026-12-03T07:02:04.769Z",
+            "scanned": true,
+            "tool": "edit",
+            "findings": [],
+            "argsSha256": "526da89feba1fa7f6ea2b4e4c4d016425063c4fcb8b97d9557accf34363a58c5",
+            "decision": "no-objection"
+          }
+        ],
+        "writes": [
+          {
+            "stage": "ba",
+            "tool": "create",
+            "path": "pipeline/features/feature-5-low-stock-parts-query.md",
+            "succeeded": true,
+            "hook": "no-objection",
+            "argsSha256": "3d1eff31911502dbf9919cd50e47193b7367c506e20758ad6ea700ac4eaf6aff"
+          },
+          {
+            "stage": "ba",
+            "tool": "edit",
+            "path": "pipeline/features/feature-5-low-stock-parts-query.md",
+            "succeeded": true,
+            "hook": "no-objection",
+            "argsSha256": "526da89feba1fa7f6ea2b4e4c4d016425063c4fcb8b97d9557accf34363a58c5"
+          }
+        ],
+        "spec": "pipeline/features/feature-5-low-stock-parts-query.md"
+      },
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "spec-approval",
+      "type": "approval",
+      "status": "passed",
+      "attempts": 2,
+      "maxAttempts": 1,
+      "durationSec": 0,
+      "timeoutSec": 600,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "approved by a human (--approve)",
+      "outputs": {},
+      "attemptOutcomes": [
+        "approval: human approval required for pipeline/features/feature-5-low-stock-parts-query.md",
+        "passed"
+      ]
+    },
+    {
+      "id": "memory-read-build",
+      "type": "memory-read",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 2,
+      "durationSec": 9,
+      "timeoutSec": 300,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "1 records, 84/500 tokens (build scope)",
+      "outputs": {
+        "memoryTokens": 84,
+        "selected": [
+          "mem-7eef0e3dbfa6"
+        ]
+      },
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "developer",
+      "type": "agent",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 3,
+      "durationSec": 28,
+      "timeoutSec": 1200,
+      "tokens": 90608,
+      "tokenLimit": 3000000,
+      "uncachedInput": 25904,
+      "cacheRead": 61409,
+      "output": 3295,
+      "aiCredits": 10.38,
+      "summary": "4 files in scope; compile succeeded; 4 model calls, 90608 tokens, 10.385 AI credits",
+      "outputs": {
+        "transcript": ".pipeline-runs/20261203T070111-new-feature/developer/attempt-1-transcript.md",
+        "modelCalls": 4,
+        "toolCalls": 12,
+        "hookDenials": [],
+        "permissionDenials": [],
+        "hookEvents": [
+          {
+            "timestamp": "2026-12-03T07:03:06.490Z",
+            "scanned": true,
+            "tool": "edit",
+            "findings": [],
+            "argsSha256": "3be63e07fd8cadcdb34097d4bd2921899a756d6c2816a7b919e2eb094fa2bdd2",
+            "decision": "no-objection"
+          },
+          {
+            "timestamp": "2026-12-03T07:03:06.492Z",
+            "scanned": true,
+            "tool": "edit",
+            "findings": [],
+            "argsSha256": "2ddd17ed5c5724166c87e5c18a3dcfce001874adb9cfa72606ca6be4ff52c6b5",
+            "decision": "no-objection"
+          },
+          {
+            "timestamp": "2026-12-03T07:03:06.491Z",
+            "scanned": true,
+            "tool": "edit",
+            "findings": [],
+            "argsSha256": "b0521218b493a8555c98d2ced129b3dfba02c6d055e4658d20c3e3d17a0cd9f4",
+            "decision": "no-objection"
+          },
+          {
+            "timestamp": "2026-12-03T07:03:06.492Z",
+            "scanned": true,
+            "tool": "edit",
+            "findings": [],
+            "argsSha256": "e0a162c707602f59ee52273500327ede4fa7309753299d36399611a03ef804ff",
+            "decision": "no-objection"
+          },
+          {
+            "timestamp": "2026-12-03T07:03:06.497Z",
+            "scanned": true,
+            "tool": "create",
+            "findings": [],
+            "argsSha256": "4b6753d47c07e92a78f000a9944917ce9a6b1c73cff6fdefdb5ce72aa266bffd",
+            "decision": "no-objection"
+          },
+          {
+            "timestamp": "2026-12-03T07:03:06.497Z",
+            "scanned": true,
+            "tool": "edit",
+            "findings": [],
+            "argsSha256": "482f7bded6a981feaafcc54a98bf301330563c22bfc303a903f25e6ad284c1de",
+            "decision": "no-objection"
+          }
+        ],
+        "writes": [
+          {
+            "stage": "developer",
+            "tool": "edit",
+            "path": "backend/src/main/java/com/serviceforge/controller/ReservationController.java",
+            "succeeded": true,
+            "hook": "no-objection",
+            "argsSha256": "3be63e07fd8cadcdb34097d4bd2921899a756d6c2816a7b919e2eb094fa2bdd2"
+          },
+          {
+            "stage": "developer",
+            "tool": "edit",
+            "path": "backend/src/main/java/com/serviceforge/controller/ReservationController.java",
+            "succeeded": true,
+            "hook": "no-objection",
+            "argsSha256": "2ddd17ed5c5724166c87e5c18a3dcfce001874adb9cfa72606ca6be4ff52c6b5"
+          },
+          {
+            "stage": "developer",
+            "tool": "edit",
+            "path": "backend/src/main/java/com/serviceforge/service/ReservationService.java",
+            "succeeded": true,
+            "hook": "no-objection",
+            "argsSha256": "b0521218b493a8555c98d2ced129b3dfba02c6d055e4658d20c3e3d17a0cd9f4"
+          },
+          {
+            "stage": "developer",
+            "tool": "edit",
+            "path": "backend/src/main/java/com/serviceforge/service/ReservationService.java",
+            "succeeded": true,
+            "hook": "no-objection",
+            "argsSha256": "e0a162c707602f59ee52273500327ede4fa7309753299d36399611a03ef804ff"
+          },
+          {
+            "stage": "developer",
+            "tool": "edit",
+            "path": "pipeline/features/feature-5-low-stock-parts-query.md",
+            "succeeded": true,
+            "hook": "no-objection",
+            "argsSha256": "4b6753d47c07e92a78f000a9944917ce9a6b1c73cff6fdefdb5ce72aa266bffd"
+          },
+          {
+            "stage": "developer",
+            "tool": "create",
+            "path": "pipeline/decisions/feature-5-decisions.md",
+            "succeeded": true,
+            "hook": "no-objection",
+            "argsSha256": "482f7bded6a981feaafcc54a98bf301330563c22bfc303a903f25e6ad284c1de"
+          }
+        ]
+      },
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "tester",
+      "type": "agent",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 3,
+      "durationSec": 56,
+      "timeoutSec": 1200,
+      "tokens": 169611,
+      "tokenLimit": 3000000,
+      "uncachedInput": 36332,
+      "cacheRead": 125091,
+      "output": 8188,
+      "aiCredits": 18.52,
+      "summary": "tests compile; 11/11 DoD items mapped; 6 model calls, 169611 tokens, 18.521 AI credits",
+      "outputs": {
+        "transcript": ".pipeline-runs/20261203T070111-new-feature/tester/attempt-1-transcript.md",
+        "modelCalls": 6,
+        "toolCalls": 11,
+        "hookDenials": [],
+        "permissionDenials": [],
+        "hookEvents": [
+          {
+            "timestamp": "2026-12-03T07:04:01.358Z",
+            "scanned": true,
+            "tool": "create",
+            "findings": [],
+            "argsSha256": "4458136bbebb6e2c8ee7190ae3b7b308f05b2edc34f8ec09a6afa7475bf94014",
+            "decision": "no-objection"
+          },
+          {
+            "timestamp": "2026-12-03T07:04:01.364Z",
+            "scanned": true,
+            "tool": "create",
+            "findings": [],
+            "argsSha256": "c65452ce44f6d0f0cff0253f7cb795afae61811e833084a121e15826a0c1fb6a",
+            "decision": "no-objection"
+          }
+        ],
+        "writes": [
+          {
+            "stage": "tester",
+            "tool": "create",
+            "path": "backend/src/test/java/com/serviceforge/controller/Feature5LowStockDefinitionOfDoneTest.java",
+            "succeeded": true,
+            "hook": "no-objection",
+            "argsSha256": "4458136bbebb6e2c8ee7190ae3b7b308f05b2edc34f8ec09a6afa7475bf94014"
+          },
+          {
+            "stage": "tester",
+            "tool": "create",
+            "path": "pipeline/qa/feature-5-dod-map.md",
+            "succeeded": true,
+            "hook": "no-objection",
+            "argsSha256": "c65452ce44f6d0f0cff0253f7cb795afae61811e833084a121e15826a0c1fb6a"
+          }
+        ]
+      },
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "qa",
+      "type": "qa",
+      "status": "passed",
+      "attempts": 2,
+      "maxAttempts": 1,
+      "durationSec": 25,
+      "timeoutSec": 900,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "50 backend + 2 node suites passed; 11/11 DoD items traced to passing tests",
+      "outputs": {
+        "backendTests": 50,
+        "dodItems": 11
+      },
+      "attemptOutcomes": [
+        "gate: DoD traceability failed: DOD-10: node test 'Feature2RestDefinitionOfDoneTest' did not pass; node test 'Feature2DefinitionOfDoneTest' did not pass; node test 'Feature3DispatchDefinitionOfDoneTest' did not pass; node test 'Feature4AvailabilityRegressionTest' did not pass; node test 'TechnicianAvailabilityServiceTest' did not pass; node test 'JobControllerTest' did not pass",
+        "passed"
+      ]
+    },
+    {
+      "id": "mcp-acceptance",
+      "type": "mcp-acceptance",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 2,
+      "durationSec": 5,
+      "timeoutSec": 420,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "9/9 live MCP checks passed against http://127.0.0.1:62452",
+      "outputs": {
+        "checks": 9
+      },
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "dependency-audit",
+      "type": "audit",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 3,
+      "durationSec": 4,
+      "timeoutSec": 180,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "61 findings (4 critical); risk acceptance absent",
+      "outputs": {
+        "total": 61,
+        "critical": 4,
+        "accepted": false
+      },
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "review",
+      "type": "agent",
+      "status": "passed",
+      "attempts": 2,
+      "maxAttempts": 2,
+      "durationSec": 76,
+      "timeoutSec": 900,
+      "tokens": 190697,
+      "tokenLimit": 2500000,
+      "uncachedInput": 58657,
+      "cacheRead": 122669,
+      "output": 9371,
+      "aiCredits": 25.26,
+      "summary": "review saved to docs/reviews/feature-5-review.md: verdict No-Ship; 4 model calls, 93526 tokens, 12.637 AI credits",
+      "outputs": {
+        "transcript": ".pipeline-runs/20261203T070111-new-feature/review/attempt-2-transcript.md",
+        "modelCalls": 4,
+        "toolCalls": 10,
+        "hookDenials": [],
+        "permissionDenials": [],
+        "hookEvents": [],
+        "writes": [],
+        "verdict": "No-Ship",
+        "blocking": [
+          "S-1",
+          "S-4",
+          "D-1",
+          "D-3"
+        ],
+        "report": "docs/reviews/feature-5-review.md"
+      },
+      "attemptOutcomes": [
+        "invalid-output: last line must start with '**Verdict: Ship.**' or '**Verdict: No-Ship.**'",
+        "passed"
+      ]
+    },
+    {
+      "id": "memory-write",
+      "type": "memory-write",
+      "status": "passed",
+      "attempts": 1,
+      "maxAttempts": 2,
+      "durationSec": 9,
+      "timeoutSec": 300,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "review outcome stored as episodic lesson mem-e7991987f35d",
+      "outputs": {
+        "event_id": "evt-b5abf8063cb6",
+        "status": "stored",
+        "detail": "published",
+        "record_id": "mem-e7991987f35d",
+        "namespace": "chandan432/ServiceForge:homework/session-b2:local",
+        "source_branch": "pipeline/20261203T070111-new-feature",
+        "source_revision": "924b01e"
+      },
+      "attemptOutcomes": [
+        "passed"
+      ]
+    },
+    {
+      "id": "ship-gate",
+      "type": "gate",
+      "status": "stopped",
+      "attempts": 1,
+      "maxAttempts": 1,
+      "durationSec": 0,
+      "timeoutSec": 600,
+      "tokens": 0,
+      "tokenLimit": null,
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "output": 0,
+      "aiCredits": 0,
+      "summary": "review verdict No-Ship; not passing: S-1, S-4, D-1, D-3",
+      "outputs": {},
+      "attemptOutcomes": [
+        "gate: review verdict No-Ship; not passing: S-1, S-4, D-1, D-3"
+      ]
+    }
+  ]
+}

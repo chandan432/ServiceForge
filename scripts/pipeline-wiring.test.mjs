@@ -1,0 +1,188 @@
+// Structural check that every pipeline stage is wired: agents, prompts,
+// checklist, hook, specs, reports and referenced files. Run from any directory:
+//   node --test scripts/pipeline-wiring.test.mjs
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+import { CHECKLIST_IDS, validateReviewReport, validateSpec } from "../pipeline/runner/lib/validators.mjs";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const read = path => readFileSync(join(root, path), "utf8");
+const list = (dir, suffix) => readdirSync(join(root, dir)).filter(name => name.endsWith(suffix)).map(name => `${dir}/${name}`);
+
+function frontmatter(path) {
+  const match = read(path).match(/^---\n([\s\S]*?)\n---/);
+  assert.ok(match, `${path} has YAML frontmatter`);
+  return Object.fromEntries(match[1].split("\n")
+    .map(line => line.match(/^([\w-]+):\s*(.*)$/)).filter(Boolean)
+    .map(([, key, value]) => [key, value.trim().replace(/^["']|["']$/g, "")]));
+}
+
+const pipelineDocs = [
+  "AGENTS.md", "CLAUDE.md", "README.md", "pipeline/orchestration.md",
+  ".github/copilot-instructions.md", ".github/instructions/review-checklist.instructions.md",
+  "docs/README.md", "docs/demo-runbook.md",
+  ...list(".github/agents", ".agent.md"), ...list(".github/prompts", ".prompt.md")
+];
+
+test("every repository path referenced by the pipeline documents exists", () => {
+  const missing = [];
+  for (const doc of pipelineDocs) {
+    for (const [, token] of read(doc).matchAll(/`([^`\s]+)`/g)) {
+      const path = token.replace(/[),.:;]+$/, "");
+      const looksLikePath = /^(\.github|\.claude|\.vscode|pipeline|docs|memory_pipeline|dispatcher-mcp|backend|frontend|scripts)\//.test(path)
+        || /^(AGENTS|CLAUDE|README)\.md$/.test(path);
+      if (!looksLikePath || /[<>*]|feature-N|\.\.\./.test(path)) continue;
+      if (!existsSync(join(root, path))) missing.push(`${doc}: ${path}`);
+    }
+    for (const [, target] of read(doc).matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (/^(https?:|mailto:|#|file:)/.test(target)) continue;
+      const path = decodeURIComponent(target.split("#")[0]);
+      if (path.includes("training/")) continue;
+      if (path && !existsSync(resolve(join(root, dirname(doc)), path))) missing.push(`${doc}: link ${target}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test("orchestration defines every stage in order", () => {
+  const text = read("pipeline/orchestration.md");
+  const stages = ["### Memory read", "### 1 — BA", "### 2 — Design", "### 3 — Developer", "### 4 — Tester",
+    "### 5 — Independent review", "### 6 — Memory write", "### 7 — PR"];
+  const positions = stages.map(stage => text.indexOf(stage));
+  positions.forEach((position, index) => assert.ok(position >= 0, `missing ${stages[index]}`));
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions);
+});
+
+test("Copilot agents have valid frontmatter and the reviewer is read-only", () => {
+  const names = new Map();
+  for (const path of list(".github/agents", ".agent.md")) {
+    const meta = frontmatter(path);
+    for (const key of ["name", "description", "tools"]) assert.ok(meta[key], `${path} ${key}`);
+    names.set(meta.name, path);
+  }
+  for (const stage of ["orchestrator", "ba-agent", "design-agent", "developer-agent", "tester-agent", "review-agent"]) {
+    assert.ok(names.has(stage), `missing agent ${stage}`);
+  }
+  const review = read(names.get("review-agent"));
+  const reviewTools = frontmatter(names.get("review-agent")).tools.replace(/[\s\[\]']/g, "").split(",");
+  assert.deepEqual(reviewTools.filter(tool => !["read", "search"].includes(tool)),
+    ["serviceforge/get_part_stock", "serviceforge/get_technician_availability"], "reviewer may only add read-only MCP tools");
+  assert.match(review, /explicitly read\s+`\.github\/instructions\/review-checklist\.instructions\.md`/);
+  for (const stage of ["ba-agent", "developer-agent"]) {
+    assert.match(read(names.get(stage)), /memory_pipeline\.pipeline_step retrieve --role/);
+  }
+});
+
+test("each prompt targets an existing custom agent with the current frontmatter key", () => {
+  const agentNames = new Set(list(".github/agents", ".agent.md").map(path => frontmatter(path).name));
+  for (const path of list(".github/prompts", ".prompt.md")) {
+    const meta = frontmatter(path);
+    assert.equal(meta.mode, undefined, `${path} uses deprecated mode:`);
+    assert.ok(agentNames.has(meta.agent), `${path} agent ${meta.agent} not found`);
+  }
+});
+
+const checklistIds = CHECKLIST_IDS;
+
+test("review checklist has five areas, sixteen items and a profile for every reviewed feature", () => {
+  const path = ".github/instructions/review-checklist.instructions.md";
+  const text = read(path);
+  assert.ok(frontmatter(path).applyTo.includes(".github/agents/review-agent.agent.md"));
+  assert.equal((text.match(/^## [1-5]\. /gm) ?? []).length, 5);
+  const generic = text.split("## Feature profiles")[0];
+  assert.deepEqual([...generic.matchAll(/^- ([A-Z]+-\d):/gm)].map(match => match[1]), checklistIds);
+  assert.match(text, /S-1: Secrets-scan hook reported clean for this diff/);
+  for (const report of list("docs/reviews", ".md")) {
+    const feature = report.match(/feature-(\d+)-/)[1];
+    assert.match(text, new RegExp(`### Feature ${feature} — `), `no checklist profile for ${report}`);
+  }
+});
+
+test("saved review reports meet the review output contract", () => {
+  for (const report of list("docs/reviews", ".md")) {
+    const result = validateReviewReport(read(report));
+    assert.deepEqual(result.errors, [], report);
+  }
+});
+
+test("secrets hook is registered before tool use with an existing script", () => {
+  const config = JSON.parse(read(".github/hooks/secrets-scan.json"));
+  assert.equal(config.version, 1);
+  const [hook] = config.hooks.preToolUse;
+  assert.equal(hook.type, "command");
+  for (const shell of ["bash", "powershell"]) {
+    const script = hook[shell].match(/node (\S+)/)[1];
+    assert.ok(existsSync(join(root, script)), `${shell} script ${script}`);
+  }
+});
+
+test("every feature spec meets the spec contract", () => {
+  for (const spec of list("pipeline/features", ".md")) assert.deepEqual(validateSpec(read(spec)).errors, [], spec);
+});
+
+test("runner config: every pipeline stage exists, has limits, and agent stages name real agents", () => {
+  const config = JSON.parse(read("pipeline/runner/pipeline.config.json"));
+  const agentNames = new Set(list(".github/agents", ".agent.md").map(path => frontmatter(path).name));
+  for (const [name, pipeline] of Object.entries(config.pipelines)) {
+    for (const id of pipeline.stages) {
+      const stage = config.stages[id];
+      assert.ok(stage, `${name}: unknown stage ${id}`);
+      assert.ok(stage.limits?.maxAttempts >= 1, `${id} needs maxAttempts`);
+      if (stage.type === "agent") {
+        assert.ok(agentNames.has(stage.agent), `${id}: agent ${stage.agent} not found`);
+        for (const key of ["timeoutSec", "maxTokens", "maxAiCredits", "maxCostUsd", "maxModelCalls"]) assert.ok(stage.limits[key] > 0, `${id} needs ${key}`);
+        assert.ok(stage.tools.length && !stage.tools.includes("bash"), `${id} must scope tools and never get bash`);
+        if (stage.readRunDir) assert.ok(!stage.tools.some(tool => ["create", "edit"].includes(tool)), `${id}: run-folder access is for read-only agents`);
+      }
+    }
+  }
+});
+
+test("CI runs the pipeline controls and every test suite", () => {
+  const workflow = read(".github/workflows/feature2-validation.yml");
+  for (const command of ["scripts/pipeline-wiring.test.mjs", ".github/hooks/secrets-scan.test.mjs", "pipeline/runner/test/runner.test.mjs", "pipeline/runner/test/hosts.test.mjs", "pipeline/runner/test/stages.test.mjs",
+    "pipeline/runner/test/attestation.test.mjs", "pipeline/runner/test/evidence.test.mjs",
+    "memory_pipeline.test_pipeline", "./mvnw -B test", "dispatcher-mcp/test/feature-4.test.mjs"]) {
+    assert.ok(workflow.includes(command), `workflow does not run ${command}`);
+  }
+});
+
+test("every committed memory record cites a source and evidence that exist in the repository", () => {
+  const store = JSON.parse(read("memory_pipeline/memory_store.json"));
+  assert.ok(store.records.length > 0);
+  const problems = [];
+  for (const record of store.records) {
+    for (const field of ["source_path", "evidence_ref"]) {
+      const path = record[field];
+      if (!path) continue;
+      if (path.startsWith(".pipeline-runs/")) problems.push(`${record.id}: ${field} cites an ignored run folder (${path})`);
+      else if (!existsSync(join(root, path))) problems.push(`${record.id}: ${field} ${path} does not exist`);
+    }
+    if (record.status === "active" && record.type_tag === "lesson" && !record.evidence_ref && !record.approval_ref) {
+      problems.push(`${record.id}: an active lesson needs evidence or an approval reference`);
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
+test("Claude Code has every SDLC role, a read-only reviewer and a blocking secrets hook", () => {
+  for (const role of ["orchestrator", "ba-agent", "design-agent", "developer-agent", "tester-agent", "review-agent"]) {
+    assert.equal(frontmatter(`.claude/agents/${role}.md`).name, role, role);
+  }
+  assert.deepEqual(frontmatter(".claude/agents/review-agent.md").tools.split(/,\s*/), ["Read", "Grep", "Glob"]);
+  assert.match(read(".claude/rules/review-checklist-rule.md"), /\.github\/instructions\/review-checklist\.instructions\.md/);
+  assert.match(read("CLAUDE.md"), /review-checklist-rule\.md/);
+  assert.match(read(".claude/agents/review-agent.md"), /read `\.github\/instructions\/review-checklist\.instructions\.md`/);
+  const [entry] = JSON.parse(read(".claude/settings.json")).hooks.PreToolUse;
+  assert.match(entry.matcher, /Write/);
+  assert.match(entry.matcher, /Edit/);
+  const command = entry.hooks[0].command;
+  assert.match(command, /secrets-scan\.mjs" --host claude$/);
+  const run = spawnSync("sh", ["-c", command], { env: { ...process.env, CLAUDE_PROJECT_DIR: root }, encoding: "utf8",
+    input: JSON.stringify({ tool_name: "Write", tool_input: { file_path: "x.txt", content: "ghp_" + "X".repeat(36) } }) });
+  assert.equal(run.status, 2, "exit 2 blocks the write in Claude Code");
+});

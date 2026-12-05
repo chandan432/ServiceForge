@@ -1,14 +1,70 @@
 # Phase 5 implementation exercise: deviation audit
 
-**Verdict: needs rework for assignment completion.** The isolated decision code
-passes its local executable checks, but this was an adapted exercise, not the
-complete T-03 backend implementation. The actual run used a general-purpose
-subagent instructed to read the new agent definition; it did not demonstrate
-that VS Code discovered or invoked the named custom agent. A native custom-agent
-run and its full invocation transcript are still needed to meet that part of
-the assignment. No application behavior was changed.
+**Verdict: pass for the scoped exercise (native rerun, see the first section).**
+The first attempt below used a general-purpose subagent and was judged "needs
+rework" because it did not prove a native custom-agent invocation. The rerun
+invoked the named `isolated-reservation-implementer` agent natively through
+GitHub Copilot CLI, produced the committed code, kept a full transcript, and
+passed an automated zero-deviation audit. It remains a decision-only component
+of T-03, not the complete backend implementation. No application behavior was
+changed.
 
-## Traceability
+## Native rerun (Copilot CLI, pipeline runner)
+
+**Invocation.** `node pipeline/runner/run.mjs --pipeline implementer-exercise`
+created an isolated Git worktree, deleted the two exercise files so nothing
+could be rubber-stamped, and ran
+`copilot -p … --agent isolated-reservation-implementer` with only `view`,
+`grep`, `glob`, `create` and `edit` available, writes allowed only under
+`pipeline/feature2/exercise/`, the repository secrets hook active, and limits of
+3 attempts, 900 s, 1.5 M tokens, 120 AI credits and 40 model calls. Evidence:
+[prompt](exercise/native-run/prompt.md),
+[full transcript](exercise/native-run/transcript.md),
+[test output](exercise/native-run/test-output.txt),
+[run report](exercise/native-run/run-report.md). The agent read the brief and
+the ADR, searched for T-03, and wrote the two files; it ran no commands.
+
+**Result.** First attempt passed (no redirection needed): 3 model calls,
+56,325 tokens, 9.0 AI credits, 30 s. The committed
+[ReservationDecision.java](exercise/ReservationDecision.java) and
+[ReservationDecisionTest.java](exercise/ReservationDecisionTest.java) are that
+run's output, unchanged; 15 test cases pass.
+
+**Traceability (agent's own list, checked against the inputs).**
+
+| Produced element | Traces to | Check |
+|---|---|---|
+| `Result { ELIGIBLE, JOB_NOT_SCHEDULED, INSUFFICIENT_STOCK }` | Brief, "Exercise-only interface" | Exact names; no extra outcome (runner rejects BACKORDER/PARTIAL/WAITLIST) |
+| `Snapshot.isScheduledJob(long)`, `Snapshot.availableQuantity(String)` | Brief interface; ADR Context (job must be scheduled) | Signatures matched by the runner's interface regexes |
+| `decide(Snapshot, long, String, int)` validation | Brief rejection list; ADR Protected operation "validate before mutation" | Null snapshot, nonpositive job ID, blank SKU, nonpositive quantity, negative stock |
+| Job check, then stock check; `available >= quantity` | ADR Protected operation ("check job eligibility and available stock"); brief "Exact stock is sufficient" | Exact-stock test present |
+| Lookup exceptions propagate | Brief "Lookup failures must propagate" | Two propagation tests |
+| No mutation, locking, I/O, travel buffer | Brief scope; ADR (caller holds the lock) | Runner forbids I/O, network, `Thread`/locks, travel-buffer terms |
+
+**Deviation found — design silence, flagged rather than invented.** The agent
+reported that the inputs do not say which check runs first when the job is
+unscheduled *and* stock is short. It chose job-first (following the ADR's word
+order) and disclosed the consequence: for an unscheduled job the stock lookup
+is skipped, so a negative stock snapshot is not validated in that case. This is
+a design gap, not scope creep: an ADR note should state the check order and
+whether snapshot validation is unconditional.
+
+**Automated guardrail check (what was verified, not "looked fine").**
+- Scope: `git diff` of the worktree contained only the two exercise files.
+- Content: regex checks for network/file I/O, threads/locks, travel-buffer
+  terms, invented outcomes and credential-like literals — none found.
+- Native secrets hook: both `create` calls were scanned before writing
+  (decision `no-objection`), recorded in the run folder.
+- Tools: `bash` was unavailable to the agent (transcript lists it as
+  disabled), so no destructive or network operation was possible.
+
+**Hand-off verdict.** Clean hand-off for the scoped component; the one design
+gap above should be resolved by a short ADR addendum before the full T-03
+build relies on this decision order.
+
+## First attempt (general-purpose subagent, superseded)
+
+### Traceability
 
 | Exercise output | Source | Assessment |
 |---|---|---|
@@ -23,7 +79,7 @@ The brief explicitly excludes request-ID persistence, locking, expiry,
 confirmation, release, and scheduling. That limitation is deliberate and
 means no full T-03 or production readiness claim is justified.
 
-## Invocation evidence
+### Invocation evidence
 
 On this run the `general-purpose` subagent was started with this exact task
 prompt:
@@ -65,7 +121,7 @@ This is the invocation prompt and returned result, not a full transcript of the
 subagent's individual tool calls. Do not treat it as evidence of a native
 custom-agent invocation or of a full transcript.
 
-## Subsequent verification
+### Subsequent verification
 
 The orchestrator separately downloaded a local Temurin JDK 17 after confirming
 the compiler was unavailable, then ran the exercise commands in
@@ -79,7 +135,7 @@ All ReservationDecision tests passed.
 The original subagent did not run these tests. The checks are not a substitute
 for C1's Feature 2 acceptance-criteria mapping and application suite.
 
-## Guardrails reviewed
+### Guardrails reviewed
 
 - The two exercise Java files were read: they contain synthetic part/job
   examples, no apparent credentials or real personal data, and no filesystem,

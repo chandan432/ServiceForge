@@ -1,0 +1,17 @@
+{
+  "stage": "developer",
+  "scope": "build",
+  "namespace": "chandan432/ServiceForge:homework/session-b2:local",
+  "required_topics": [
+    "scheduling.travel-buffer"
+  ],
+  "stopped": false,
+  "reason": "",
+  "selected_ids": [
+    "mem-7eef0e3dbfa6",
+    "mem-dde620d1a13e"
+  ],
+  "token_count": 152,
+  "token_ceiling": 500,
+  "block": "Memory evidence for feature-2. Status labels are part of the evidence.\n- [semantic/active] mem-7eef0e3dbfa6 scheduling.travel-buffer: Feature 1 uses a 45-minute travel buffer; Parts Reservation must preserve scheduling and must not use travel time as stock quantity. (source: pipeline/decisions/feature-1-decisions.md@e83b23f)\n- [episodic/active] mem-dde620d1a13e scheduling.overlap-lesson: Historical defect: exact start-time comparison accepted overlapping bookings. Session A2 corrected interval checks and single-instance atomic save. (source: pipeline/decisions/feature-1-decisions.md@e83b23f)\n"
+}
