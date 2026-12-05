@@ -34,6 +34,13 @@ runs `python -m memory_pipeline.pipeline_step retrieve ...` and passes the block
 The secrets hook runs in Claude Code through `.claude/settings.json`
 (`PreToolUse`, exit code 2 blocks the write).
 
+## Review standard
+
+The code-review standard is the 16-item checklist in
+`.github/instructions/review-checklist.instructions.md`, loaded for Claude Code by
+`.claude/rules/review-checklist-rule.md` and read by path by `.claude/agents/review-agent.md`.
+Any Fail or unresolved Needs Human Decision means No-Ship.
+
 ## Skills
 
 Skills live under `.claude/skills/<skill-name>/SKILL.md` (standard Claude Agent Skills format) and are loaded automatically when relevant:

@@ -174,6 +174,8 @@ test("Claude Code has every SDLC role, a read-only reviewer and a blocking secre
     assert.equal(frontmatter(`.claude/agents/${role}.md`).name, role, role);
   }
   assert.deepEqual(frontmatter(".claude/agents/review-agent.md").tools.split(/,\s*/), ["Read", "Grep", "Glob"]);
+  assert.match(read(".claude/rules/review-checklist-rule.md"), /\.github\/instructions\/review-checklist\.instructions\.md/);
+  assert.match(read("CLAUDE.md"), /review-checklist-rule\.md/);
   assert.match(read(".claude/agents/review-agent.md"), /read `\.github\/instructions\/review-checklist\.instructions\.md`/);
   const [entry] = JSON.parse(read(".claude/settings.json")).hooks.PreToolUse;
   assert.match(entry.matcher, /Write/);

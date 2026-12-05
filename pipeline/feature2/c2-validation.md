@@ -12,6 +12,28 @@ supported native host invokes both the hook and named reviewer. This SDK
 session has no installed `copilot` executable, and creating files does not
 retroactively attach hooks to the running SDK session.
 
+## Update 2026-12-05: native evidence now collected
+
+The sections below were written before native runs existed and are kept as history. Since then:
+
+- **Native hook, Copilot CLI 1.0.119.** In a disposable checkout the host denied a `create` of a synthetic
+  token ("Denied by preToolUse hook: Secrets scan blocked write: github-token", file never created) and allowed a
+  benign write. **Native hook, Claude Code 2.1.281.** The repository hook in `.claude/settings.json` blocked the
+  same synthetic token (exit code 2). Redacted excerpts: [`docs/evidence/c2-native-hook/`](../../docs/evidence/c2-native-hook/README.md).
+- **Named reviewer, baseline.** The Feature 2 report `docs/reviews/feature-2-review.md` was produced by the named
+  Copilot `review-agent` (events show `agentName: review-agent` with only read, search and the two read-only MCP
+  tools), run through the Copilot CLI by the pipeline runner. Verdict **No-Ship** on S-1 and S-4. The report cites
+  run files by their ignored `.pipeline-runs/` path; committed copies are in `docs/evidence/20261203T063633-verify/`.
+- **Named reviewer, planted violation.** The unapplied-patch fallback review below is superseded as proof by a real
+  plant, run, revert exercise: the patch was applied in a disposable worktree, the real backend tests ran
+  (4 failing tests: 2 failures and 2 errors, exit 1), and the named Claude `review-agent`
+  (`.claude/agents/review-agent.md`) returned **No-Ship** with AC-1, AC-2, AC-3, Q-1, Q-3, S-3, D-1 and D-3 failing and
+  S-1, S-4 open, naming `ReservationService.java:147` (`<` flipped to `>`). The worktree was then removed; the real
+  application sources were never modified. Report: `docs/reviews/feature-2-planted-native-review.md`.
+- **Still true.** The Feature 2 code predates the hook, so S-1 cannot pass for it, and nobody has accepted the
+  dependency findings (S-4). Feature 2 remains **No-Ship**. The Claude review ran in Claude Code, not in the VS Code
+  Copilot UI; the Jira MCP tool the assignment names was replaced by the committed spec, as the reports state.
+
 ## Hook configuration and tested boundaries
 
 - Configuration: `.github/hooks/secrets-scan.json`, `preToolUse`.
