@@ -186,3 +186,63 @@ test("Claude Code has every SDLC role, a read-only reviewer and a blocking secre
     input: JSON.stringify({ tool_name: "Write", tool_input: { file_path: "x.txt", content: "ghp_" + "X".repeat(36) } }) });
   assert.equal(run.status, 2, "exit 2 blocks the write in Claude Code");
 });
+
+const pluginDirs = ["plugins/review-tools-claude", "plugins/review-tools-copilot"];
+const walk = dir => readdirSync(join(root, dir), { withFileTypes: true })
+  .flatMap(entry => entry.isDirectory() ? walk(`${dir}/${entry.name}`) : [`${dir}/${entry.name}`]);
+
+test("C3 plugins have manifests, versions, README and an inventory that lists every file", () => {
+  const claude = JSON.parse(read("plugins/review-tools-claude/.claude-plugin/plugin.json"));
+  const copilot = JSON.parse(read("plugins/review-tools-copilot/plugin.json"));
+  for (const manifest of [claude, copilot]) {
+    for (const key of ["name", "description", "version"]) assert.ok(manifest[key], key);
+  }
+  assert.ok(claude.author?.name, "Claude manifest needs an author");
+  assert.equal(claude.version, copilot.version, "both plugins ship the same version");
+  assert.ok(!existsSync(join(root, "plugins/review-tools-copilot/.claude-plugin")), "only Claude's manifest lives in .claude-plugin");
+  for (const dir of pluginDirs) {
+    const inventory = read(`${dir}/PLUGIN_INVENTORY.md`);
+    assert.match(read(`${dir}/README.md`), /Install and test/);
+    for (const file of walk(dir).map(path => path.slice(dir.length + 1))) {
+      assert.ok(inventory.includes(`\`${file}\``), `${dir} inventory is missing ${file}`);
+    }
+  }
+});
+
+test("C3 plugins stay portable, share one skill text and one set of secret patterns, and ship no application code or secrets", () => {
+  for (const skill of ["create-pr", "review-pr"]) {
+    assert.equal(read(`plugins/review-tools-claude/skills/${skill}/SKILL.md`), read(`plugins/review-tools-copilot/skills/${skill}/SKILL.md`), `${skill} skill drifted between plugins`);
+  }
+  const patterns = text => text.match(/const patterns = \[[\s\S]*?\n\];/)[0];
+  for (const dir of pluginDirs) {
+    assert.equal(patterns(read(`${dir}/scripts/secrets-scan.mjs`)), patterns(read(".github/hooks/secrets-scan.mjs")), `${dir} secret patterns differ from the repository hook`);
+    for (const file of walk(dir)) {
+      assert.ok(!/^plugins\/[^/]+\/(backend|frontend|dispatcher-mcp|docs|training|pipeline)\//.test(file), `application or evidence file in plugin: ${file}`);
+      const text = read(file);
+      if (!file.endsWith("scripts/secrets-scan.mjs")) { // the scanner legitimately contains the patterns it searches for
+        assert.ok(!/gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[A-Z0-9]{16}|PRIVATE KEY-----/.test(text), `credential-like text in ${file}`);
+      }
+      assert.ok(!/\/Users\/|C:\\\\Users/.test(text), `absolute local path in ${file}`);
+    }
+  }
+  for (const file of [".mcp.json", "plugins/review-tools-claude/.mcp.json", "plugins/review-tools-copilot/.mcp.json", ".vscode/mcp.json"]) {
+    const github = (JSON.parse(read(file)).mcpServers ?? JSON.parse(read(file)).servers).github;
+    assert.equal(github.url, "https://api.githubcopilot.com/mcp/", file);
+    assert.match(github.headers.Authorization, /^Bearer \$\{(env:|input:)?[A-Za-z_]+\}$/, `${file} must use a token placeholder`);
+  }
+});
+
+test("C3 PR reviewer is read-only apart from the pending review and loads the C2 checklist by path", () => {
+  const forbidden = /merge_pull_request|create_pull_request|update_pull_request|push_files|create_or_update_file|create_branch/;
+  for (const file of ["plugins/review-tools-claude/agents/pr-reviewer.md", "plugins/review-tools-copilot/agents/pr-reviewer.agent.md"]) {
+    const tools = frontmatter(file).tools;
+    assert.ok(!forbidden.test(tools), `${file} grants a write tool`);
+    for (const tool of ["pull_request_read", "pull_request_review_write", "add_comment_to_pending_review"]) assert.ok(tools.includes(tool), `${file} lacks ${tool}`);
+    assert.ok(!/Write|Edit|Bash|execute|edit/.test(tools.replace(/pull_request_review_write/g, "")), `${file} has an edit or shell tool`);
+    assert.match(read(file), /\.github\/instructions\/review-checklist\.instructions\.md/);
+  }
+  const review = read("plugins/review-tools-claude/skills/review-pr/SKILL.md");
+  for (const step of ['method: "create"', "add_comment_to_pending_review", 'method: "submit_pending"']) assert.ok(review.includes(step), step);
+  assert.match(read("plugins/review-tools-claude/skills/create-pr/SKILL.md"), /draft: true/);
+  assert.match(read("plugins/review-tools-claude/skills/create-pr/SKILL.md"), /disable-model-invocation: true/);
+});

@@ -51,7 +51,7 @@ flowchart LR
 | 4 | Test / QA | code committed | `tester-agent` (Feature 2: `Feature 2 QA`) / `tester-agent` | test plan; CI workflow; MCP contract tests | spec DoD, code | tests + per-DoD pass/fail report | every DoD item has a passing test | back to Build | Review |
 | 5 | Review | QA passed | `review-agent` / `review-agent` (read-only, invoked explicitly) | review checklist; read-only MCP tools | spec, diff, QA + hook evidence | `docs/reviews/feature-N-review.md` | all 16 items resolved | any Fail / Needs Human Decision = No-Ship, back to Build | Memory write |
 | 6 | Memory write | human-approved decision | orchestrator runs `pipeline_step remember --approval-ref` | memory filter | decision + committed source | memory receipt | provenance, filter | discarded / needs_review halts | PR |
-| 7 | Delivery | Ship (or No-Ship attached for training) | human (C3 PR agent not implemented) | GitHub Actions | branch | PR + CI run | CI green | human decides | human merge |
+| 7 | Delivery | Ship (or No-Ship attached for training) | human, optionally with the plugin skills `create-pr` and `review-pr` (C3, `plugins/`) | GitHub Actions | branch | PR + CI run | CI green | human decides | human merge |
 
 **Human gates:** spec approval, design approval, risk acceptance for review items needing a decision,
 approval of every MCP write, and the merge. **Stop rules:** at most 2 retries per stage; a failure goes
@@ -205,7 +205,7 @@ are:
 | Tester | `.github/agents/tester-agent.agent.md` | `.claude/agents/tester-agent.md` |
 | Feature 2 QA | `.github/agents/qa-agent.agent.md` | — |
 | Reviewer | `.github/agents/review-agent.agent.md` | `.claude/agents/review-agent.md` |
-| PR / delivery (C3) | not implemented | not implemented |
+| PR / delivery (C3) | `plugins/review-tools-copilot/` (skills + `pr-reviewer`) | `plugins/review-tools-claude/` (skills + `pr-reviewer`) |
 | Bugfix (outside the feature flow) | — | `.claude/agents/bugfix.md` |
 
 GitHub Copilot prompts for the same stages are available under

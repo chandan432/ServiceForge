@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "review-tools-copilot",
+  "description": "Reusable pull-request workflow: open a draft PR deliberately and review it remotely against the repository checklist, with a pre-write secrets hook.",
+  "version": "1.0.0"
+}

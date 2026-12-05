@@ -3,10 +3,27 @@
     "serviceforge": {
       "type": "stdio",
       "command": "node",
-      "args": ["${workspaceFolder}/dispatcher-mcp/dist/index.js"],
+      "args": [
+        "${workspaceFolder}/dispatcher-mcp/dist/index.js"
+      ],
       "env": {
         "SERVICEFORGE_BASE_URL": "http://localhost:8080"
       }
+    },
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "Authorization": "Bearer ${input:github_token}"
+      }
     }
-  }
+  },
+  "inputs": [
+    {
+      "type": "promptString",
+      "id": "github_token",
+      "description": "GitHub fine-grained token (Pull requests read/write for this repository). Entered at runtime, never stored in this file.",
+      "password": true
+    }
+  ]
 }

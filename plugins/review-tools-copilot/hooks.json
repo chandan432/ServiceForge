@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/secrets-scan.mjs\"",
+        "powershell": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/secrets-scan.mjs\"",
+        "cwd": ".",
+        "timeoutSec": 10
+      }
+    ]
+  }
+}

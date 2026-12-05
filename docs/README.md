@@ -109,4 +109,4 @@ pipeline/runner/              automated runner, host adapters, tests
 | Automated runner on Claude Code / CodeMie | **Implemented and tested against a fake CLI only; no live run** | [claude-host-assessment.md](claude-host-assessment.md) |
 | Spec approval record (who, when, spec hash) | Implemented and unit-tested; no live run has used it yet | [approval.mjs](../pipeline/runner/lib/approval.mjs) |
 | Feature 5 (low-stock query) | **Disposable demo, not an approved change; not in the repository.** Review: No-Ship | [evidence/](evidence/README.md) |
-| C3 (PR and plugins) | Not started | — |
+| C3 (PR and plugins) | **Built, not yet run.** Plugins, skills, PR-reviewer agent and GitHub MCP config exist and pass validation and wiring tests; the draft PR, remote review and both plugin installs still need the learner's GitHub token and VS Code/Claude sessions | [c3-runbook.md](../pipeline/c3/c3-runbook.md) |
