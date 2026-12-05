@@ -253,3 +253,22 @@ test("C3 PR reviewer is read-only apart from the pending review and loads the C2
   assert.match(read("plugins/review-tools-claude/skills/create-pr/SKILL.md"), /draft: true/);
   assert.match(read("plugins/review-tools-claude/skills/create-pr/SKILL.md"), /disable-model-invocation: true/);
 });
+
+test("the C3 run script is deliberate, keeps the token out of files and process lists, and never merges", () => {
+  const script = read("scripts/c3-run.sh");
+  const check = spawnSync("bash", ["-n", join(root, "scripts/c3-run.sh")], { encoding: "utf8" });
+  assert.equal(check.status, 0, check.stderr);
+  assert.match(script, /read -r answer/);
+  assert.match(script, /"\$answer" = "yes"/, "a typed yes is required before any remote step");
+  assert.match(script, /--max-budget-usd/);
+  assert.match(script, /--permission-mode dontAsk/);
+  assert.match(script, /curl -sS -K -/, "the token goes through curl's stdin config, not argv");
+  assert.match(script, /mcp__github__merge_pull_request/, "merge is explicitly denied");
+  assert.ok(!/\bset -x\b/.test(script), "never trace commands that carry the token");
+  assert.ok(!/gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,}/.test(script), "no token literal");
+  const dry = spawnSync("bash", [join(root, "scripts/c3-run.sh"), "--dry-run", "--head", "test-head", "--base", "test-base"], { cwd: root, encoding: "utf8" });
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.match(dry.stdout, /DRY RUN: no token read, no network, no model call/);
+  assert.match(dry.stdout, /test-head -> test-base\s+\(draft: true\)/);
+  assert.match(dry.stdout, /confirm=yes/);
+});

@@ -9,6 +9,22 @@
 - Wiring tests check: manifests and versions, inventory completeness, identical skill text, hook patterns identical to the repository hook,
   no application code, no secret-like text, no absolute paths, token placeholders only, and a PR reviewer without write or merge tools.
 
+## One-command path: `scripts/c3-run.sh`
+
+Preview first (no network, no token, no model call): `scripts/c3-run.sh --dry-run`.
+
+Store the token once in the macOS Keychain (`security add-generic-password -a "$USER" -s github-mcp-pat -w`), then:
+
+```bash
+scripts/c3-run.sh                       # head = current branch, base = homework/session-c2
+scripts/c3-run.sh --review-only <PR>    # review an existing PR
+```
+
+It checks the token (HTTP 200), that the branch is pushed and in sync, and that no open PR exists for the pair; asks for ONE typed `yes`;
+runs the `create-pr` instructions headlessly (`confirm=yes`, cap $1) and then the `review-pr` instructions (cap $3); and reads the PR, the
+submitted reviews and the inline comments back from GitHub into `.pipeline-runs/c3/<time>-evidence.md`. The token is never printed or written,
+and the script cannot merge, push or edit files. It does not replace the interactive plugin tests below; those prove the plugins load.
+
 ## Not done yet (needs you)
 
 1. Create a **fine-grained personal access token** (GitHub, Settings, Developer settings): repository `chandan432/ServiceForge` only,
