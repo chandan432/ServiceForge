@@ -34,6 +34,13 @@ runs `python -m memory_pipeline.pipeline_step retrieve ...` and passes the block
 The secrets hook runs in Claude Code through `.claude/settings.json`
 (`PreToolUse`, exit code 2 blocks the write).
 
+## MCP servers
+
+`.mcp.json` registers two servers for Claude Code: `serviceforge` (the dispatcher tools; run
+`npm --prefix dispatcher-mcp ci && npm --prefix dispatcher-mcp run build` first and start the backend on port 8080) and
+`github` (needs `GITHUB_PERSONAL_ACCESS_TOKEN` in the environment). `.vscode/mcp.json` registers the same servers for VS Code.
+The reviewer gets only the two read-only dispatcher tools; the reservation write tool needs explicit human approval.
+
 ## Review standard
 
 The code-review standard is the 16-item checklist in

@@ -114,8 +114,24 @@ also writes its own plugin hooks (session tracking) through `--settings`; a seco
 
 ## What must happen before Claude is called "proven"
 
-Run `node pipeline/runner/run.mjs --pipeline implementer-exercise --host claude` first
-(smallest, cheapest, no MCP), then `--pipeline verify --host claude`. For each, read
-the generated `hook-canary.json`, `*-events.jsonl` and report, and update this page's
-table with what actually happened. A human must be signed in; the runner checks
-`claude auth status` and stops if not, and never logs in.
+Run these in your own terminal (they use your Claude quota and need you signed in; the runner never logs in).
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+cd /Users/Chandan_Singh/Downloads/ServiceForge
+claude auth status                       # must show loggedIn true
+CLAUDE_BIN=claude node pipeline/runner/run.mjs --pipeline implementer-exercise --host claude   # step 1: cheapest, no MCP, cap $3
+```
+
+Step 1 passes if `.pipeline-runs/latest/report.md` shows `Host: claude`, the `implement-exercise` stage `passed`, a real cost
+(not 0), and `implement-exercise/hook-canary.json` shows `"blocked": true`. If the stage fails, send me the report and the
+`attempt-1-events.jsonl` tail; the likely causes are the unverified items above (rule anchoring, tool-result field names).
+
+```bash
+CLAUDE_BIN=claude node pipeline/runner/run.mjs --pipeline verify --feature feature-2 --host claude   # step 2: full verify, cap $25
+```
+
+Step 2 uses the native Claude `review-agent` (now with the two read-only MCP tools); the live-MCP stage starts a disposable backend.
+Expected end state: the review stage returns a verdict and the run stops at the ship gate with No-Ship (S-1, S-4). Afterwards update the
+table at the top of this page with what actually happened. If `claude` is not what you normally use, repeat with
+`CLAUDE_BIN=codemie-claude` as a separate test.

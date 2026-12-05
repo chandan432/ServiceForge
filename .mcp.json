@@ -3,7 +3,19 @@
     "github": {
       "type": "http",
       "url": "https://api.githubcopilot.com/mcp/",
-      "headers": { "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}" }
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
+    },
+    "serviceforge": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "dispatcher-mcp/dist/index.js"
+      ],
+      "env": {
+        "SERVICEFORGE_BASE_URL": "http://localhost:8080"
+      }
     }
   }
 }

@@ -173,7 +173,14 @@ test("Claude Code has every SDLC role, a read-only reviewer and a blocking secre
   for (const role of ["orchestrator", "ba-agent", "design-agent", "developer-agent", "tester-agent", "review-agent"]) {
     assert.equal(frontmatter(`.claude/agents/${role}.md`).name, role, role);
   }
-  assert.deepEqual(frontmatter(".claude/agents/review-agent.md").tools.split(/,\s*/), ["Read", "Grep", "Glob"]);
+  assert.deepEqual(frontmatter(".claude/agents/review-agent.md").tools.split(/,\s*/),
+    ["Read", "Grep", "Glob", "mcp__serviceforge__get_part_stock", "mcp__serviceforge__get_technician_availability"]);
+  assert.ok(!read(".claude/agents/review-agent.md").split("\n")[3].includes("reserve_part_for_job"), "the reviewer must never get the write tool");
+  const claudeServer = JSON.parse(read(".mcp.json")).mcpServers.serviceforge;
+  const vscodeServer = JSON.parse(read(".vscode/mcp.json")).servers.serviceforge;
+  assert.equal(claudeServer.command, vscodeServer.command);
+  assert.equal(claudeServer.env.SERVICEFORGE_BASE_URL, vscodeServer.env.SERVICEFORGE_BASE_URL);
+  assert.ok(vscodeServer.args[0].endsWith(claudeServer.args[0]), "both hosts must start the same dispatcher server entry point");
   assert.match(read(".claude/rules/review-checklist-rule.md"), /\.github\/instructions\/review-checklist\.instructions\.md/);
   assert.match(read("CLAUDE.md"), /review-checklist-rule\.md/);
   assert.match(read(".claude/agents/review-agent.md"), /read `\.github\/instructions\/review-checklist\.instructions\.md`/);

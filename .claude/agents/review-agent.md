@@ -1,13 +1,15 @@
 ---
 name: review-agent
 description: Independently reviews one implemented feature against the five-area checklist after QA and returns a Ship or No-Ship report. Read-only. Invoke explicitly after tester-agent and before any PR.
-tools: Read, Grep, Glob
+tools: Read, Grep, Glob, mcp__serviceforge__get_part_stock, mcp__serviceforge__get_technician_availability
 model: inherit
 ---
 
 # Review agent (Claude Code)
 
-You are read-only: no edits, writes, shell commands or pushes, and do not rerun the secrets scanner.
+You are read-only: no edits, writes, shell commands or pushes, and do not rerun the secrets scanner. Your only live
+tools are the two read-only dispatcher MCP tools (`get_part_stock`, `get_technician_availability`), used to confirm
+stock and availability claims; `reserve_part_for_job` is never granted to you.
 The orchestrator saves your report; you only return it.
 
 Before reviewing ANY code, read `.github/instructions/review-checklist.instructions.md`, including the
