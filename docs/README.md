@@ -70,28 +70,55 @@ Slides and handouts are kept locally under `training/` (git-ignored).
 
 ## 3. Repository layout
 
+Listed in the order you would walk through it in a demo.
+
 ```text
-AGENTS.md, CLAUDE.md          entry points for any agent host
-.github/
-  agents/                     Copilot custom agents (one per stage)
-  prompts/                    stage slash prompts (VS Code Local harness only)
-  instructions/               review checklist (C2)
-  hooks/                      pre-write secrets hook + tests (C2)
-  workflows/                  CI for every suite and the wiring check
-.claude/agents, .claude/skills Claude Code subagents and shared skills
-pipeline/
-  orchestration.md            the pipeline contract
-  features/, decisions/, rules/  specs, carried-forward decisions, standing rules
-  feature-2-planning/         A3 design
-  feature-2-memory/           B1 memory design
-  b4-guardrails/              B4 design
-  feature2/                   C1 QA evidence and C2 review evidence
-memory_pipeline/              B2 memory store + stage CLI
-dispatcher-mcp/               B3 MCP server
-backend/, frontend/           the application
-docs/                         this hub, demo scripts, review reports, curated run evidence
-scripts/                      verify-pipeline.sh, pipeline-wiring.test.mjs, curate-evidence.mjs, attest-run.mjs
-pipeline/runner/              automated runner, host adapters, tests
+1. ENTRY POINTS
+AGENTS.md                     start here: tool-agnostic project rules (every AI host reads it)
+CLAUDE.md                     Claude Code wiring (imports AGENTS.md; MCP servers, review standard)
+.github/copilot-instructions.md   GitHub Copilot wiring
+
+2. THE PIPELINE CONTRACT
+pipeline/orchestration.md     stages, handoff files, failure handling, human gates
+
+3. WHO DOES THE WORK (agents, skills, rules)
+.github/agents/               Copilot agents: orchestrator, ba, design, developer, tester, qa, review
+.claude/agents/               Claude Code agents: the same roles
+.claude/skills/               how-to guides (spec, build, migration safety)
+.claude/rules/                Claude Code review rule (points at the single checklist)
+pipeline/rules/               rules that must always hold (no overlapping bookings, 45-min buffer)
+.github/instructions/         the 16-item review checklist (C2)
+
+4. WHAT THE AGENTS PRODUCE
+pipeline/features/            specs (one per feature)
+pipeline/design/              ADR + plan from the design agent
+pipeline/decisions/           decisions later features must remember
+pipeline/feature-2-planning/  A3 design for Feature 2 (written before the design agent existed)
+docs/reviews/                 review reports (Ship / No-Ship)
+
+5. CONTROLS
+memory_pipeline/              memory store + read/write code (B1, B2)
+dispatcher-mcp/               MCP server: stock and availability tools (B3)
+.mcp.json, .vscode/mcp.json   MCP servers for Claude Code and VS Code
+.github/hooks/                pre-write secrets hook + tests (C2)
+.claude/settings.json         the same hook registered for Claude Code
+pipeline/b4-guardrails/       B4 guardrail and token-cost design (design only)
+
+6. THE APPLICATION
+backend/, frontend/           Spring Boot + Angular app (mock data)
+
+7. PROOF (tests and evidence)
+pipeline/feature2/            C1 test plan, validation, C2 notes, implementer exercise
+.github/workflows/            CI: every suite and the wiring check
+scripts/                      verify-pipeline.sh, pipeline-wiring.test.mjs (+ evidence tools)
+docs/evidence/                curated, sanitised copies of real pipeline runs
+
+8. AUTOMATION AND SHARING (optional extras)
+pipeline/runner/              the pipeline as code: limits, retries, resume, reports
+plugins/                      C3: Claude Code and Copilot plugins (PR skills + PR reviewer)
+scripts/c3-run.sh             C3: one command for the draft PR and remote review
+pipeline/c3/                  C3 runbook and AI-use log
+docs/                         this hub, demo scripts, host assessment, dependency triage
 ```
 
 ## 4. Status: done vs still required
