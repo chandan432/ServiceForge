@@ -149,3 +149,53 @@ test("quota exhaustion is a limit for a human, not a transient error that burns 
     limits: {}, context: { repoRoot: repo, runDir: repo, agentBin: fake, agentHost: "copilot" }, feedback: "" }),
   error => error.kind === "limit" && /quota or billing limit reached.*monthly quota/.test(error.message));
 });
+
+test("the design approval records who approved which design file, by hash, and the developer may see the design folder", async t => {
+  const dir = scratch(t);
+  mkdirSync(join(dir, "ws", "pipeline", "design"), { recursive: true });
+  writeFileSync(join(dir, "ws", "pipeline/design/feature-9-design.md"), "## ADR\n## Plan\n");
+  const context = { designPath: "pipeline/design/feature-9-design.md", workdir: join(dir, "ws") };
+  const record = approvalRecord({ stageId: "design-approval", approver: "A. Human", note: "", context, repoRoot: root, now: new Date("2026-01-02T03:04:05Z") });
+  assert.equal(record.approvedBy, "A. Human");
+  assert.equal(record.artifact.path, context.designPath);
+  assert.match(record.artifact.sha256, /^[a-f0-9]{64}$/);
+  assert.throws(() => approvalRecord({ stageId: "design-approval", approver: "x", note: "", repoRoot: root,
+    context: { designPath: "pipeline/design/missing.md", workdir: join(dir, "ws") } }), /does not exist/);
+  const { DEVELOPER_SCOPE } = await import("../lib/stages.mjs");
+  for (const path of ["backend/src/main/", "frontend/src/", "pipeline/features/", "pipeline/design/", "pipeline/decisions/"]) assert.ok(DEVELOPER_SCOPE.includes(path), path);
+  assert.ok(!DEVELOPER_SCOPE.some(path => path.startsWith("backend/src/test")), "the developer never writes tests");
+});
+
+test("the design stage finds the new design file in the worktree, validates it and hands its path on; a missing design is invalid output", async t => {
+  const repo = scratch(t);
+  git(repo, "init", "-q"); git(repo, "config", "user.email", "t@e.x"); git(repo, "config", "user.name", "t");
+  mkdirSync(join(repo, "pipeline/design"), { recursive: true });
+  writeFileSync(join(repo, "pipeline/design/README.md"), "folder\n");
+  mkdirSync(join(repo, ".github/hooks"), { recursive: true });
+  mkdirSync(join(repo, ".claude/agents"), { recursive: true });
+  cpSync(join(root, ".github/hooks/secrets-scan.mjs"), join(repo, ".github/hooks/secrets-scan.mjs"));
+  cpSync(join(root, ".claude/agents/design-agent.md"), join(repo, ".claude/agents/design-agent.md"));
+  git(repo, "add", "."); git(repo, "commit", "-q", "-m", "init");
+  const design = ["## ADR", "**Context:** c", "**Decision:** d", "**Reason:** r", "**Impact:** i", "## Plan",
+    "| T-01 | dev | none | x | y |", "| T-02 | dev | T-01 | x | y (highest risk) |", "| T-03 | dev | T-02 | x | y |", "| T-04 | qa | T-03 | x | y |"].join("\n");
+  const fake = join(repo, "fake-agent.mjs");
+  writeFileSync(fake, `#!/usr/bin/env node
+import { mkdirSync, writeFileSync } from "node:fs";
+const args = process.argv.slice(2);
+if (args[0] === "--version") { console.log("fake"); process.exit(0); }
+if (process.env.WRITE_DESIGN === "1") writeFileSync("pipeline/design/feature-9-design.md", ${JSON.stringify(design)});
+const usage = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+console.log(JSON.stringify({ type: "assistant", message: { id: "m1", content: [{ type: "text", text: "done" }], usage } }));
+console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "done", num_turns: 1, total_cost_usd: 0.001, usage, permission_denials: [] }));
+`, { mode: 0o755 });
+  const stage = { agent: "design-agent", cwd: "workdir", validate: "design", tools: ["view", "grep", "glob", "create", "edit"],
+    allow: ["write(pipeline/design/**)"], prompt: "design {feature}" };
+  const context = { repoRoot: repo, runDir: repo, workdir: repo, agentBin: fake, agentHost: "claude", feature: "feature-9" };
+  const run = (env, dirName) => { const stageDir = join(repo, dirName); mkdirSync(stageDir); Object.assign(process.env, env);
+    return implementations.agent({ stage, stageId: "design", stageDir, attempt: 1, limits: {}, context, feedback: "" }); };
+  t.after(() => { delete process.env.WRITE_DESIGN; });
+  await assert.rejects(run({ WRITE_DESIGN: "0" }, "s1"), error => error.kind === "invalid-output" && /expected exactly one new design file pipeline\/design\/feature-9-design\.md, found none/.test(error.message));
+  const result = await run({ WRITE_DESIGN: "1" }, "s2");
+  assert.equal(result.context.designPath, "pipeline/design/feature-9-design.md");
+  assert.match(result.summary, /design pipeline\/design\/feature-9-design\.md with 4 tasks/);
+});

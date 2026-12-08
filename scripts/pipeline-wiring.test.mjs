@@ -145,7 +145,7 @@ test("runner config: every pipeline stage exists, has limits, and agent stages n
 test("CI runs the pipeline controls and every test suite", () => {
   const workflow = read(".github/workflows/feature2-validation.yml");
   for (const command of ["scripts/pipeline-wiring.test.mjs", ".github/hooks/secrets-scan.test.mjs", "pipeline/runner/test/runner.test.mjs", "pipeline/runner/test/hosts.test.mjs", "pipeline/runner/test/stages.test.mjs",
-    "pipeline/runner/test/attestation.test.mjs", "pipeline/runner/test/evidence.test.mjs",
+    "pipeline/runner/test/attestation.test.mjs", "pipeline/runner/test/evidence.test.mjs", "pipeline/runner/test/publish.test.mjs",
     "memory_pipeline.test_pipeline", "./mvnw -B test", "dispatcher-mcp/test/feature-4.test.mjs"]) {
     assert.ok(workflow.includes(command), `workflow does not run ${command}`);
   }
@@ -271,4 +271,13 @@ test("the C3 run script is deliberate, keeps the token out of files and process 
   assert.match(dry.stdout, /DRY RUN: no token read, no network, no model call/);
   assert.match(dry.stdout, /test-head -> test-base\s+\(draft: true\)/);
   assert.match(dry.stdout, /confirm=yes/);
+});
+
+test("the new-feature pipeline publishes a draft PR after the review and before the gate, and has no merge stage", () => {
+  const config = JSON.parse(read("pipeline/runner/pipeline.config.json"));
+  const order = config.pipelines["new-feature"].stages ?? config.pipelines["new-feature"];
+  const ids = order.map(stage => (typeof stage === "string" ? stage : stage.id));
+  assert.ok(ids.indexOf("review") < ids.indexOf("memory-write") && ids.indexOf("memory-write") < ids.indexOf("publish") && ids.indexOf("publish") < ids.indexOf("ship-gate"), ids.join(" > "));
+  assert.equal(config.stages.publish.type, "publish");
+  assert.ok(!ids.some(id => /merge/i.test(id)), "no merge stage");
 });

@@ -25,6 +25,10 @@ runs the `create-pr` instructions headlessly (`confirm=yes`, cap $1) and then th
 submitted reviews and the inline comments back from GitHub into `.pipeline-runs/c3/<time>-evidence.md`. The token is never printed or written,
 and the script cannot merge, push or edit files. It does not replace the interactive plugin tests below; those prove the plugins load.
 
+## Fully automated path: the runner's `publish` stage
+
+`node pipeline/runner/run.mjs --pipeline new-feature --publish --intent "..."` makes the runner itself commit the run's output on `pipeline/<run-id>`, push only that branch and open a **draft** PR with the same sections as the C2/C3 descriptions (Summary, What this adds, Evidence, Review verdict, Known limits, AI-use disclosure, How to review). It needs the Keychain item `github-mcp-pat` and a real `Ship`; `--publish-no-ship` opens a labelled `[No-Ship]` draft instead. It never merges. Tested against a local stand-in for GitHub only: no live PR has been opened by it yet.
+
 ## Not done yet (needs you)
 
 1. Create a **fine-grained personal access token** (GitHub, Settings, Developer settings): repository `chandan432/ServiceForge` only,

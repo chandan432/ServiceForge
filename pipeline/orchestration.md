@@ -143,10 +143,19 @@ a training demonstration). GitHub Actions (`.github/workflows/feature2-validatio
 reruns the backend, frontend, MCP, hook, memory and pipeline-wiring checks.
 A human approves the merge.
 
+The runner can do the opening itself. With `--publish`, its `publish` stage (after
+`memory-write`, before `ship-gate`) commits only the publishable folders on the run's own
+`pipeline/<run-id>` branch, pushes only that branch, and opens a **draft** PR whose
+description is built from the run's evidence (Summary, What this adds, Evidence, Review
+verdict, Known limits, AI-use disclosure, How to review). It publishes only after a real
+`Ship`; a No-Ship needs the extra explicit `--publish-no-ship`, which labels the PR
+`[No-Ship]`. It has no merge code at all, and the token comes from the macOS Keychain item
+`github-mcp-pat` and is used only inside the process.
+
 ## Automated runner
 
 `node pipeline/runner/run.mjs --pipeline <name> [--host copilot|claude]` executes the
-stages above (see `pipeline/runner/pipeline.config.json`). It adds, without changing any
+stages above (see `pipeline/runner/pipeline.config.json`); its `new-feature` pipeline has 17 stages, including `design` and a second human gate, `design-approval`, before the Developer, and an opt-in `publish` stage (draft PR) before the gate. It adds, without changing any
 stage's responsibility: per-stage and per-run limits (attempts, time, tokens, model calls,
 credits or USD), retries by failure class, checkpoints and `--resume`, a human
 `--approve spec-approval --approved-by "<name>"` gate recorded with the spec's contract hash,

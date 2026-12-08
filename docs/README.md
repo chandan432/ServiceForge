@@ -43,7 +43,9 @@ Cross-cutting controls:
 
 `node pipeline/runner/run.mjs --pipeline <verify|new-feature|implementer-exercise> [--host copilot|claude]`
 runs the stages above end to end with per-stage and per-run limits, retries by failure class,
-checkpoints and resume, a human spec-approval gate, and a report per run. Code:
+checkpoints and resume, human spec and design approval gates, and a report per run. Add `--publish` and the
+`publish` stage opens a **draft** PR after a Ship (`--publish-no-ship` also allows a labelled `[No-Ship]` draft); it
+never merges. Code:
 [pipeline/runner/](../pipeline/runner/); config: [pipeline.config.json](../pipeline/runner/pipeline.config.json).
 Curated, committed copies of two runs: [evidence/](evidence/README.md). Host switch assessment:
 [claude-host-assessment.md](claude-host-assessment.md). Dependency facts for the S-4 decision:
@@ -133,7 +135,8 @@ docs/                         this hub, demo scripts, host assessment, dependenc
 | Dependency audit findings (S-4) | **Needs human decision** — nobody has signed a risk acceptance; review stays No-Ship. Runtime-only: 8 frontend, 1 MCP finding | [feature-2-review.md](reviews/feature-2-review.md), [dependency-triage.md](dependency-triage.md) |
 | MCP host write-approval gate | **Not verified** | [feature-4 decisions](../pipeline/decisions/feature-4-decisions.md) |
 | Automated runner on Copilot CLI | Live runs: verify, new-feature (disposable Feature 5), implementer exercise. **Account quota is exhausted**, so no new live Copilot run was possible in this session | [evidence/](evidence/README.md) |
-| Automated runner on Claude Code / CodeMie | **Implemented and tested against a fake CLI only; no live run** | [claude-host-assessment.md](claude-host-assessment.md) |
+| Automated runner on Claude Code / CodeMie | **One real run:** the `implementer-exercise` pipeline passed on the first attempt with a real Claude agent (31 s, $0.12, hook decisions paired, exercise compiled and tested). The `verify` and `new-feature` pipelines have only been rehearsed with a fake CLI on Claude | [claude-host-assessment.md](claude-host-assessment.md) |
 | Spec approval record (who, when, spec hash) | Implemented and unit-tested; no live run has used it yet | [approval.mjs](../pipeline/runner/lib/approval.mjs) |
+| Automated draft PR (`publish` stage) | Implemented and tested against a local stand-in for GitHub (bare repo + HTTP stub). **No live run has opened a PR yet**; it needs a real Ship or `--publish-no-ship`, and the Keychain token | [publish.mjs](../pipeline/runner/lib/publish.mjs) |
 | Feature 5 (low-stock query) | **Disposable demo, not an approved change; not in the repository.** Review: No-Ship | [evidence/](evidence/README.md) |
 | C3 (PR and plugins) | **Built, not yet run.** Plugins, skills, PR-reviewer agent and GitHub MCP config exist and pass validation and wiring tests; the draft PR, remote review and both plugin installs still need the learner's GitHub token and VS Code/Claude sessions | [c3-runbook.md](../pipeline/c3/c3-runbook.md) |

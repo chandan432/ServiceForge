@@ -8,7 +8,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { runAgent, agentArgs } from "../lib/agent.mjs";
 import { EXIT, StageError, runPipeline } from "../lib/engine.mjs";
-import { validateReviewReport, validateSpec, validateTraceability, countDefinitionOfDone } from "../lib/validators.mjs";
+import { validateDesign, validateReviewReport, validateSpec, validateTraceability, countDefinitionOfDone } from "../lib/validators.mjs";
 
 const fake = fileURLToPath(new URL("./fake-copilot.mjs", import.meta.url));
 chmodSync(fake, 0o755);
@@ -220,4 +220,33 @@ test("a whole test class can satisfy a regression DoD item only if it ran withou
   assert.equal(ok.ok, true);
   const bad = validateTraceability({ dodCount: 2, mapText: "| DOD-01 | `OtherTest` |\n| DOD-02 | `MissingTest` |", surefire, repoRoot: "." });
   assert.deepEqual(bad.errors, ["DOD-01: OtherTest has failing tests", "DOD-02: MissingTest did not run"]);
+});
+
+const goodDesign = [
+  "# Feature 9 design", "", "## ADR", "", "**Context:** a dispatcher needs X.", "**Decision:** add a read endpoint.",
+  "**Reason:** simplest option, unlike a new table.", "**Impact:** risk of a stale read; handled under the store lock.", "",
+  "## Plan", "", "| Task | Owner | Depends on | Output | Done check |", "|---|---|---|---|---|",
+  "| T-01 | developer | none | endpoint | returns 200 |", "| T-02 | developer | T-01 | validation | 400 on bad input (highest risk) |",
+  "| T-03 | tester | T-02 | tests | all pass |", "| T-04 | reviewer | T-03 | report | verdict |"
+].join("\n");
+
+test("a design needs an ADR with Context, Decision, Reason and Impact and a plan of 4 to 6 tasks with a highest-risk marker", () => {
+  assert.deepEqual(validateDesign(goodDesign), { ok: true, errors: [], taskCount: 4 });
+  const noReason = validateDesign(goodDesign.replace("**Reason:**", "**Because:**"));
+  assert.deepEqual(noReason.errors, ["the ADR has no Reason"]);
+  assert.match(validateDesign(goodDesign.replace("| T-04 | reviewer | T-03 | report | verdict |", "")).errors.join(), /found 3/);
+  assert.match(validateDesign(goodDesign.replace(/ \(highest risk\)/, "")).errors.join(), /highest-risk task/);
+  assert.match(validateDesign(goodDesign.replace("## ADR", "## Notes")).errors.join(), /missing '## ADR'/);
+  assert.match(validateDesign("anything").errors.join(), /missing '## Plan'/);
+});
+
+test("the new-feature pipeline runs design and its human approval after the spec approval and before the developer", () => {
+  const config = JSON.parse(readFileSync(join(fileURLToPath(new URL("../../../", import.meta.url)), "pipeline/runner/pipeline.config.json"), "utf8"));
+  const order = config.pipelines["new-feature"].stages;
+  const at = id => order.indexOf(id);
+  assert.ok(at("ba") < at("spec-approval") && at("spec-approval") < at("design") && at("design") < at("design-approval") && at("design-approval") < at("developer"));
+  assert.equal(config.stages["design-approval"].type, "approval");
+  assert.equal(config.stages.design.agent, "design-agent");
+  assert.deepEqual(config.stages.design.allow, ["write(pipeline/design/**)"], "the design agent may write only the design folder");
+  assert.match(config.stages.developer.prompt, /\{designPath\}/, "the developer is told which approved design to follow");
 });
