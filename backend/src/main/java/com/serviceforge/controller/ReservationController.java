@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
@@ -33,6 +34,11 @@ public class ReservationController {
     @GetMapping("/api/parts")
     public ResponseEntity<?> catalogue() {
         return ResponseEntity.ok(service.catalogue());
+    }
+
+    @GetMapping("/api/parts/below-threshold")
+    public ResponseEntity<?> belowThreshold(@RequestParam(name = "threshold", required = false) String threshold) {
+        return ResponseEntity.ok(service.belowThreshold(threshold));
     }
 
     @GetMapping("/api/parts/{sku}")

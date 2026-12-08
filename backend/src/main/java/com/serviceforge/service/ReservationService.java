@@ -49,6 +49,26 @@ public class ReservationService {
         }
     }
 
+    public List<Part> belowThreshold(String rawThreshold) {
+        int threshold = parseThreshold(rawThreshold);
+        synchronized (store) {
+            expireDue(Instant.now());
+            return store.inventory().parts().values().stream()
+                    .filter(p -> p.availableQuantity() < threshold)
+                    .sorted((a, b) -> a.sku().compareTo(b.sku())).toList();
+        }
+    }
+
+    private static int parseThreshold(String raw) {
+        if (raw == null || raw.isBlank()) throw bad("threshold is required");
+        if (!raw.matches("[0-9]{1,10}")) throw bad("threshold must be a whole number of 0 or more");
+        try {
+            return Integer.parseInt(raw);
+        } catch (NumberFormatException e) {
+            throw bad("threshold is too large");
+        }
+    }
+
     public Part availability(String sku) {
         requireText(sku, "SKU");
         synchronized (store) {
