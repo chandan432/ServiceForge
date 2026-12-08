@@ -2,16 +2,18 @@
 // or throws StageError with a failure class the engine uses to pick recovery.
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { runAgent } from "./agent.mjs";
 import { runCommand } from "./process.mjs";
 import { StageError } from "./engine.mjs";
 import { startBackend, runMcpAcceptance } from "./mcp-acceptance.mjs";
 import { attest, pairWithHook, renderAttestation } from "./attestation.mjs";
+import { runPublish } from "./publish.mjs";
 import { contractUnchanged } from "./approval.mjs";
 import { spawnSync } from "node:child_process";
 import {
-  parseDodMap, parseNodeTestPasses, parseSurefire, validateReviewReport, validateSpec, validateTraceability
+  parseDodMap, parseNodeTestPasses, parseSurefire, validateDesign, validateReviewReport, validateSpec, validateTraceability
 } from "./validators.mjs";
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? `{${key}}`);
@@ -69,8 +71,9 @@ export const implementations = {
     }
     writeFileSync(join(stageDir, "worktree.txt"), path + "\n");
     const baseRevision = await git(path, "rev-parse", "--short", "HEAD");
+    const baseBranch = await git(context.repoRoot, "rev-parse", "--abbrev-ref", "HEAD");
     return { summary: `isolated worktree on branch pipeline/${runId} from ${baseRevision}`,
-      context: { workdir: path, branch: `pipeline/${runId}`, baseRevision, headRevision: `${baseRevision}+worktree` } };
+      context: { workdir: path, branch: `pipeline/${runId}`, baseRevision, baseBranch, headRevision: `${baseRevision}+worktree` } };
   },
 
   async "memory-read"({ stage, stageDir, context }) {
@@ -312,6 +315,8 @@ export const implementations = {
       outputs: { total, critical, prodTotal, accepted }, context: { auditEvidence: relative(context.repoRoot, file) } };
   },
 
+  async publish(args) { return runPublish(args); },
+
   async gate({ context }) {
     if (context.reviewVerdict === "Ship") return { summary: "review verdict Ship — ready for PR" };
     throw new StageError("gate", `review verdict ${context.reviewVerdict || "missing"}; not passing: ${(context.reviewBlocking ?? []).join(", ")}`);
@@ -324,7 +329,7 @@ function prepareEvidence(stage, stageDir, context) {
   if (context.workdir) execFileSync("git", ["add", "-N", "--", ".", ...NOT_OUTPUT], { cwd });
   const diffFile = join(stageDir, "application.diff");
   writeFileSync(diffFile, execFileSync("git", ["diff", context.baseRevision, "--", "backend/src", "frontend/src", "frontend/test",
-    "dispatcher-mcp/src", "pipeline/features", "pipeline/decisions"], { cwd, maxBuffer: 64 * 1024 * 1024 }));
+    "dispatcher-mcp/src", "pipeline/features", "pipeline/design", "pipeline/decisions"], { cwd, maxBuffer: 64 * 1024 * 1024 }));
   const finalFiles = execFileSync("git", ["diff", "--name-only", context.baseRevision, "--", ".", ...NOT_OUTPUT, ":(exclude)docs/reviews"],
     { cwd, encoding: "utf8" }).split("\n").filter(Boolean);
   const writesFile = join(context.runDir, "agent-writes.jsonl");
@@ -341,8 +346,20 @@ function prepareEvidence(stage, stageDir, context) {
     blockedCalls: attestation.blockedCalls, files: attestation.files.map(({ path, writes: count, replay, exact, decisions, finalSha256 }) => ({ path, writes: count, replay, exact, decisions, finalSha256 })) }, null, 2) + "\n");
   const approval = context.workdir ? contractUnchanged({ runDir: context.runDir, workdir: cwd, specPath: context.specPath }) : { approved: false };
   const approvalFile = join(stageDir, "approval-evidence.md");
-  writeFileSync(approvalFile, renderApprovalEvidence(approval, context));
+  writeFileSync(approvalFile, renderApprovalEvidence(approval, context) + renderDesignApproval(context));
   return { hookEvidence: relative(context.repoRoot, hookFile), approvalEvidence: relative(context.repoRoot, approvalFile), diffFile: relative(context.repoRoot, diffFile) };
+}
+
+function renderDesignApproval(context) {
+  const file = join(context.runDir, "design-approval", "approval.json");
+  if (!existsSync(file)) return "\n# Human design approval\n\nNo runner approval record exists for the design. Resolve D-1 as Needs Human Decision unless another committed approval is cited.\n";
+  const record = JSON.parse(readFileSync(file, "utf8"));
+  const current = context.workdir && context.designPath && existsSync(join(context.workdir, context.designPath))
+    ? createHash("sha256").update(readFileSync(join(context.workdir, context.designPath), "utf8")).digest("hex") : "";
+  return ["", "# Human design approval", "",
+    `- Approved by: ${record.approvedBy} at ${record.approvedAt} (record: design-approval/approval.json in the run folder).`,
+    `- Approved file: \`${record.artifact?.path}\`, SHA-256 ${record.artifact?.sha256}.`,
+    `- Design unchanged since approval: **${current && current === record.artifact?.sha256 ? "yes" : "NO or not checkable"}**.`, ""].join("\n");
 }
 
 function renderApprovalEvidence(approval, context) {
@@ -383,6 +400,16 @@ function hookEventsSince(cwd, start) {
 
 async function validateAgentOutput(stage, result, { cwd, stageDir, context }) {
   switch (stage.validate) {
+    case "design": {
+      const changed = (await git(cwd, "status", "--porcelain", "--", "pipeline/design")).split("\n").filter(Boolean);
+      const created = changed.map(line => line.slice(3)).filter(path => /^pipeline\/design\/feature-\d+-design\.md$/.test(path));
+      const expected = `pipeline/design/${context.feature}-design.md`;
+      if (created.length !== 1 || created[0] !== expected) {
+        return { ok: false, errors: [`expected exactly one new design file ${expected}, found ${created.length ? created.join(", ") : "none"}`] };
+      }
+      const check = validateDesign(readFileSync(join(cwd, created[0]), "utf8"));
+      return { ...check, summary: `design ${created[0]} with ${check.taskCount} tasks`, outputs: { design: created[0] }, context: { designPath: created[0] } };
+    }
     case "spec": {
       const changed = (await git(cwd, "status", "--porcelain", "--", "pipeline/features")).split("\n").filter(Boolean);
       const created = changed.map(line => line.slice(3)).filter(path => /^pipeline\/features\/feature-\d+-.+\.md$/.test(path));
@@ -416,7 +443,7 @@ async function validateAgentOutput(stage, result, { cwd, stageDir, context }) {
         context: { reviewVerdict: check.verdict, reviewBlocking: check.blocking, reviewReport: target } };
     }
     case "exercise": return validateExercise(stage, { cwd, stageDir, context });
-    case "build": return validateBuild({ cwd, stageDir, context, allowed: ["backend/src/main/", "frontend/src/", "pipeline/features/", "pipeline/decisions/"], goal: "compile" });
+    case "build": return validateBuild({ cwd, stageDir, context, allowed: DEVELOPER_SCOPE, goal: "compile" });
     case "tests": {
       const built = await validateBuild({ cwd, stageDir, context, allowed: ["backend/src/test/", "pipeline/qa/"], goal: "test-compile", since: context.developerFiles });
       if (!built.ok) return built;
@@ -431,6 +458,9 @@ async function validateAgentOutput(stage, result, { cwd, stageDir, context }) {
     default: return { ok: true, errors: [], summary: "completed" };
   }
 }
+
+// Files the Developer stage may change, and may still see changed from earlier stages (the spec and the design).
+export const DEVELOPER_SCOPE = ["backend/src/main/", "frontend/src/", "pipeline/features/", "pipeline/design/", "pipeline/decisions/"];
 
 // Dependencies are symlinked into worktrees for the test runs; they are never agent output.
 const NOT_OUTPUT = [":(exclude)frontend/node_modules", ":(exclude)dispatcher-mcp/node_modules", ":(exclude).c2-hook-evidence"];

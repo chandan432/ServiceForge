@@ -51,7 +51,7 @@ flowchart LR
 | 4 | Test / QA | code committed | `tester-agent` (Feature 2: `Feature 2 QA`) / `tester-agent` | test plan; CI workflow; MCP contract tests | spec DoD, code | tests + per-DoD pass/fail report | every DoD item has a passing test | back to Build | Review |
 | 5 | Review | QA passed | `review-agent` / `review-agent` (read-only, invoked explicitly) | review checklist; read-only MCP tools | spec, diff, QA + hook evidence | `docs/reviews/feature-N-review.md` | all 16 items resolved | any Fail / Needs Human Decision = No-Ship, back to Build | Memory write |
 | 6 | Memory write | human-approved decision | orchestrator runs `pipeline_step remember --approval-ref` | memory filter | decision + committed source | memory receipt | provenance, filter | discarded / needs_review halts | PR |
-| 7 | Delivery | Ship (or No-Ship attached for training) | human (C3 PR agent not implemented) | GitHub Actions | branch | PR + CI run | CI green | human decides | human merge |
+| 7 | Delivery | Ship (or No-Ship attached for training) | human, optionally with the plugin skills `create-pr` and `review-pr` (C3, `plugins/`) | GitHub Actions | branch | PR + CI run | CI green | human decides | human merge |
 
 **Human gates:** spec approval, design approval, risk acceptance for review items needing a decision,
 approval of every MCP write, and the merge. **Stop rules:** at most 2 retries per stage; a failure goes
@@ -143,10 +143,19 @@ a training demonstration). GitHub Actions (`.github/workflows/feature2-validatio
 reruns the backend, frontend, MCP, hook, memory and pipeline-wiring checks.
 A human approves the merge.
 
+The runner can do the opening itself. With `--publish`, its `publish` stage (after
+`memory-write`, before `ship-gate`) commits only the publishable folders on the run's own
+`pipeline/<run-id>` branch, pushes only that branch, and opens a **draft** PR whose
+description is built from the run's evidence (Summary, What this adds, Evidence, Review
+verdict, Known limits, AI-use disclosure, How to review). It publishes only after a real
+`Ship`; a No-Ship needs the extra explicit `--publish-no-ship`, which labels the PR
+`[No-Ship]`. It has no merge code at all, and the token comes from the macOS Keychain item
+`github-mcp-pat` and is used only inside the process.
+
 ## Automated runner
 
 `node pipeline/runner/run.mjs --pipeline <name> [--host copilot|claude]` executes the
-stages above (see `pipeline/runner/pipeline.config.json`). It adds, without changing any
+stages above (see `pipeline/runner/pipeline.config.json`); its `new-feature` pipeline has 17 stages, including `design` and a second human gate, `design-approval`, before the Developer, and an opt-in `publish` stage (draft PR) before the gate. It adds, without changing any
 stage's responsibility: per-stage and per-run limits (attempts, time, tokens, model calls,
 credits or USD), retries by failure class, checkpoints and `--resume`, a human
 `--approve spec-approval --approved-by "<name>"` gate recorded with the spec's contract hash,
@@ -205,7 +214,7 @@ are:
 | Tester | `.github/agents/tester-agent.agent.md` | `.claude/agents/tester-agent.md` |
 | Feature 2 QA | `.github/agents/qa-agent.agent.md` | — |
 | Reviewer | `.github/agents/review-agent.agent.md` | `.claude/agents/review-agent.md` |
-| PR / delivery (C3) | not implemented | not implemented |
+| PR / delivery (C3) | `plugins/review-tools-copilot/` (skills + `pr-reviewer`) | `plugins/review-tools-claude/` (skills + `pr-reviewer`) |
 | Bugfix (outside the feature flow) | — | `.claude/agents/bugfix.md` |
 
 GitHub Copilot prompts for the same stages are available under

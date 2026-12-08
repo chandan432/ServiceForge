@@ -2,7 +2,7 @@
 
 Start here to explain or demonstrate the AI-native engineering pipeline built in
 this repository. Every claim below links to the artifact or evidence behind it.
-For the 15-minute presentation, see [demo-15min.md](demo-15min.md); for the longer manual walkthrough, [demo-runbook.md](demo-runbook.md).
+For the manual walkthrough, see [demo-runbook.md](demo-runbook.md).
 
 ## 1. What the pipeline does
 
@@ -43,7 +43,9 @@ Cross-cutting controls:
 
 `node pipeline/runner/run.mjs --pipeline <verify|new-feature|implementer-exercise> [--host copilot|claude]`
 runs the stages above end to end with per-stage and per-run limits, retries by failure class,
-checkpoints and resume, a human spec-approval gate, and a report per run. Code:
+checkpoints and resume, human spec and design approval gates, and a report per run. Add `--publish` and the
+`publish` stage opens a **draft** PR after a Ship (`--publish-no-ship` also allows a labelled `[No-Ship]` draft); it
+never merges. Code:
 [pipeline/runner/](../pipeline/runner/); config: [pipeline.config.json](../pipeline/runner/pipeline.config.json).
 Curated, committed copies of two runs: [evidence/](evidence/README.md). Host switch assessment:
 [claude-host-assessment.md](claude-host-assessment.md). Dependency facts for the S-4 decision:
@@ -64,34 +66,61 @@ Curated, committed copies of two runs: [evidence/](evidence/README.md). Host swi
 | C (implementation agent) | Isolated implementer exercise | [exercise](../pipeline/feature2/implementation-exercise.md), [audit](../pipeline/feature2/implementation-audit.md), [implementer agent](../.github/agents/implementer.agent.md), [code](../pipeline/feature2/exercise/) |
 | C2 | Review layer and hooks | [checklist](../.github/instructions/review-checklist.instructions.md), [review agent](../.github/agents/review-agent.agent.md), [hook](../.github/hooks/), [reports](reviews/), [validation runbook](../pipeline/feature2/c2-validation.md), [planted patch](../pipeline/feature2/c2-planted-violation.patch), [AI-use log](../pipeline/feature2/c2-ai-use-log.md) |
 | Integration | End-to-end wiring of all stages | [orchestration.md](../pipeline/orchestration.md), [pipeline_step.py](../memory_pipeline/pipeline_step.py), [scripts/](../scripts/), this hub |
-| Runner | Automation, limits, recovery, hosts | [pipeline/runner/](../pipeline/runner/), [evidence/](evidence/README.md), [claude-host-assessment.md](claude-host-assessment.md), [demo-15min.md](demo-15min.md) |
+| Runner | Automation, limits, recovery, hosts | [pipeline/runner/](../pipeline/runner/), [evidence/](evidence/README.md), [claude-host-assessment.md](claude-host-assessment.md) |
 
 Slides and handouts are kept locally under `training/` (git-ignored).
 
 ## 3. Repository layout
 
+Listed in the order you would walk through it in a demo.
+
 ```text
-AGENTS.md, CLAUDE.md          entry points for any agent host
-.github/
-  agents/                     Copilot custom agents (one per stage)
-  prompts/                    stage slash prompts (VS Code Local harness only)
-  instructions/               review checklist (C2)
-  hooks/                      pre-write secrets hook + tests (C2)
-  workflows/                  CI for every suite and the wiring check
-.claude/agents, .claude/skills Claude Code subagents and shared skills
-pipeline/
-  orchestration.md            the pipeline contract
-  features/, decisions/, rules/  specs, carried-forward decisions, standing rules
-  feature-2-planning/         A3 design
-  feature-2-memory/           B1 memory design
-  b4-guardrails/              B4 design
-  feature2/                   C1 QA evidence and C2 review evidence
-memory_pipeline/              B2 memory store + stage CLI
-dispatcher-mcp/               B3 MCP server
-backend/, frontend/           the application
-docs/                         this hub, demo scripts, review reports, curated run evidence
-scripts/                      verify-pipeline.sh, pipeline-wiring.test.mjs, curate-evidence.mjs, attest-run.mjs
-pipeline/runner/              automated runner, host adapters, tests
+1. ENTRY POINTS
+AGENTS.md                     start here: tool-agnostic project rules (every AI host reads it)
+CLAUDE.md                     Claude Code wiring (imports AGENTS.md; MCP servers, review standard)
+.github/copilot-instructions.md   GitHub Copilot wiring
+
+2. THE PIPELINE CONTRACT
+pipeline/orchestration.md     stages, handoff files, failure handling, human gates
+
+3. WHO DOES THE WORK (agents, skills, rules)
+.github/agents/               Copilot agents: orchestrator, ba, design, developer, tester, qa, review
+.claude/agents/               Claude Code agents: the same roles
+.claude/skills/               how-to guides (spec, build, migration safety)
+.claude/rules/                Claude Code review rule (points at the single checklist)
+pipeline/rules/               rules that must always hold (no overlapping bookings, 45-min buffer)
+.github/instructions/         the 16-item review checklist (C2)
+
+4. WHAT THE AGENTS PRODUCE
+pipeline/features/            specs (one per feature)
+pipeline/design/              ADR + plan from the design agent
+pipeline/decisions/           decisions later features must remember
+pipeline/feature-2-planning/  A3 design for Feature 2 (written before the design agent existed)
+docs/reviews/                 review reports (Ship / No-Ship)
+
+5. CONTROLS
+memory_pipeline/              memory store + read/write code (B1, B2)
+dispatcher-mcp/               MCP server: stock and availability tools (B3)
+.mcp.json, .vscode/mcp.json   MCP servers for Claude Code and VS Code
+.github/hooks/                pre-write secrets hook + tests (C2)
+.claude/settings.json         the same hook registered for Claude Code
+pipeline/b4-guardrails/       B4 guardrail and token-cost design (design only)
+
+6. THE APPLICATION
+backend/, frontend/           Spring Boot + Angular app (mock data)
+
+7. PROOF (tests and evidence)
+pipeline/feature2/            C1 test plan, validation, C2 notes, implementer exercise
+.github/workflows/            CI: every suite and the wiring check
+scripts/                      verify-pipeline.sh, pipeline-wiring.test.mjs (+ evidence tools)
+docs/evidence/                curated, sanitised copies of real pipeline runs
+
+8. AUTOMATION AND SHARING (optional extras)
+pipeline/runner/              the pipeline as code: limits, retries, resume, reports
+plugins/                      C3: Claude Code and Copilot plugins (PR skills + PR reviewer)
+scripts/c3-run.sh             C3: one command for the draft PR and remote review
+pipeline/c3/                  C3 runbook and AI-use log
+docs/                         this hub, demo scripts, host assessment, dependency triage
 ```
 
 ## 4. Status: done vs still required
@@ -106,7 +135,8 @@ pipeline/runner/              automated runner, host adapters, tests
 | Dependency audit findings (S-4) | **Needs human decision** — nobody has signed a risk acceptance; review stays No-Ship. Runtime-only: 8 frontend, 1 MCP finding | [feature-2-review.md](reviews/feature-2-review.md), [dependency-triage.md](dependency-triage.md) |
 | MCP host write-approval gate | **Not verified** | [feature-4 decisions](../pipeline/decisions/feature-4-decisions.md) |
 | Automated runner on Copilot CLI | Live runs: verify, new-feature (disposable Feature 5), implementer exercise. **Account quota is exhausted**, so no new live Copilot run was possible in this session | [evidence/](evidence/README.md) |
-| Automated runner on Claude Code / CodeMie | **Implemented and tested against a fake CLI only; no live run** | [claude-host-assessment.md](claude-host-assessment.md) |
+| Automated runner on Claude Code / CodeMie | **One real run:** the `implementer-exercise` pipeline passed on the first attempt with a real Claude agent (31 s, $0.12, hook decisions paired, exercise compiled and tested). The `verify` and `new-feature` pipelines have only been rehearsed with a fake CLI on Claude | [claude-host-assessment.md](claude-host-assessment.md) |
 | Spec approval record (who, when, spec hash) | Implemented and unit-tested; no live run has used it yet | [approval.mjs](../pipeline/runner/lib/approval.mjs) |
+| Automated draft PR (`publish` stage) | Implemented and tested against a local stand-in for GitHub (bare repo + HTTP stub). **No live run has opened a PR yet**; it needs a real Ship or `--publish-no-ship`, and the Keychain token | [publish.mjs](../pipeline/runner/lib/publish.mjs) |
 | Feature 5 (low-stock query) | **Disposable demo, not an approved change; not in the repository.** Review: No-Ship | [evidence/](evidence/README.md) |
-| C3 (PR and plugins) | Not started | — |
+| C3 (PR and plugins) | **Built, not yet run.** Plugins, skills, PR-reviewer agent and GitHub MCP config exist and pass validation and wiring tests; the draft PR, remote review and both plugin installs still need the learner's GitHub token and VS Code/Claude sessions | [c3-runbook.md](../pipeline/c3/c3-runbook.md) |

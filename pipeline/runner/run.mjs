@@ -5,6 +5,7 @@
 //   node pipeline/runner/run.mjs --resume <run-id> --approve spec-approval --approved-by "Name" [--approval-note "why"]
 //   node pipeline/runner/run.mjs --pipeline new-feature --intent "..." --host claude   (CLAUDE_BIN=codemie-claude optional)
 //   node pipeline/runner/run.mjs --resume <run-id> --rerun review
+//   node pipeline/runner/run.mjs --pipeline new-feature --intent "..." --publish   (after a Ship: commit, push the pipeline/ branch, open a DRAFT PR; never merges)
 //   node pipeline/runner/run.mjs --pipeline implementer-exercise
 // Exit codes: 0 completed, 1 failed, 3 stopped for a human (gate, limit, approval).
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -25,7 +26,7 @@ const config = { ...JSON.parse(readFileSync(configPath, "utf8")), path: configPa
 const { values } = parseArgs({ options: {
   pipeline: { type: "string" }, feature: { type: "string" }, intent: { type: "string" },
   resume: { type: "string" }, approve: { type: "string", multiple: true }, list: { type: "boolean" },
-  rerun: { type: "string" }, host: { type: "string" },
+  rerun: { type: "string" }, host: { type: "string" }, publish: { type: "boolean" }, "publish-no-ship": { type: "boolean" },
   "approved-by": { type: "string" }, "approval-note": { type: "string" },
   "runs-dir": { type: "string" }
 } });
@@ -44,7 +45,8 @@ if (runId) {
   args = JSON.parse(readFileSync(saved, "utf8"));
 } else {
   args = { pipeline: values.pipeline ?? "verify", feature: values.feature ?? (values.intent ? "" : "feature-2"), intent: values.intent ?? "",
-    host: values.host ?? process.env.PIPELINE_HOST ?? "copilot" };
+    host: values.host ?? process.env.PIPELINE_HOST ?? "copilot",
+    publish: Boolean(values.publish || values["publish-no-ship"]), publishNoShip: Boolean(values["publish-no-ship"]) };
   if (!["copilot", "claude"].includes(args.host)) { console.error(`Unknown host ${args.host}; use copilot or claude`); process.exit(1); }
   if (!config.pipelines[args.pipeline]) { console.error(`Unknown pipeline ${args.pipeline}; use --list`); process.exit(1); }
   if (args.pipeline === "new-feature" && !args.intent) { console.error("new-feature needs --intent \"<one line>\""); process.exit(1); }
@@ -72,7 +74,10 @@ const context = {
   copilotBin: process.env.COPILOT_BIN || "copilot",
   python: process.env.PYTHON || (existsSync(join(repoRoot, ".venv/bin/python")) ? join(repoRoot, ".venv/bin/python") : "python3"),
   javaHome, java: javaHome ? join(javaHome, "bin/java") : "java",
-  approvals: [...(previous?.context?.approvals ?? []), ...(values.approve ?? [])]
+  approvals: [...(previous?.context?.approvals ?? []), ...(values.approve ?? [])],
+  // Publishing is opt-in per invocation (a resume may add it); it never merges.
+  publish: Boolean(args.publish || values.publish || values["publish-no-ship"]),
+  publishNoShip: Boolean(args.publishNoShip || values["publish-no-ship"])
 };
 if (values.approve?.length && previous) {
   previous.context.approvals = context.approvals;

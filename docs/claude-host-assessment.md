@@ -1,6 +1,6 @@
 # Switching the runner from Copilot CLI to Claude Code / CodeMie
 
-**Status: implemented and tested against a fake CLI only. No live Claude stage has been run, and no Copilot proof is claimed for Claude.**
+**Status: one real Claude run exists (`implementer-exercise`, passed first attempt, $0.12). The `verify` and `new-feature` pipelines have only been rehearsed with a fake CLI on Claude. No Copilot proof is claimed for Claude.**
 The runner now has two hosts, `--host copilot` (default) and `--host claude`
 (`CLAUDE_BIN=claude` or `CLAUDE_BIN=codemie-claude`). This page lists what changed,
 what is verified, and what is still open.
@@ -11,7 +11,7 @@ what is verified, and what is still open.
 |---|---|---|
 | Runner logic (limits, retry, resume, gates, approval, attestation) | 74 offline tests + live runs | same code, same tests |
 | Host argv carries every guardrail | unit-tested, used live | unit-tested against `claude --help` v2.1.281 flags |
-| A real model call with this runner | yes (`.pipeline-runs/`, curated in [evidence/](evidence/)) | **no** |
+| A real model call with this runner | yes (`.pipeline-runs/`, curated in [evidence/](evidence/)) | **yes, once**: `implementer-exercise`, 3 model calls, 50,327 tokens, $0.12 (local run folder) |
 | Native pre-write hook was invoked on agent writes | yes for the allow path: in the Feature 5 run all 10 agent writes match a hook decision by argument hash. A native *block* of a synthetic token is not demonstrated by anything inspected here (the local hook log also contains test-harness calls, so it cannot prove it) | **no**: the hook is tested by piping Claude-shaped JSON into it, not by Claude Code invoking it |
 | Usage and cost reporting | exact tokens + AI credits from `--usage-output-file` | parsed from the `result` event; **unverified against a real run** |
 | Live MCP read tools for the reviewer | yes | **no** |
@@ -114,8 +114,43 @@ also writes its own plugin hooks (session tracking) through `--settings`; a seco
 
 ## What must happen before Claude is called "proven"
 
-Run `node pipeline/runner/run.mjs --pipeline implementer-exercise --host claude` first
-(smallest, cheapest, no MCP), then `--pipeline verify --host claude`. For each, read
-the generated `hook-canary.json`, `*-events.jsonl` and report, and update this page's
-table with what actually happened. A human must be signed in; the runner checks
-`claude auth status` and stops if not, and never logs in.
+Run these in your own terminal (they use your Claude quota and need you signed in; the runner never logs in).
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+cd /Users/Chandan_Singh/Downloads/ServiceForge
+claude auth status                       # must show loggedIn true
+CLAUDE_BIN=claude node pipeline/runner/run.mjs --pipeline implementer-exercise --host claude   # step 1: cheapest, no MCP, cap $3
+```
+
+Step 1 passes if `.pipeline-runs/latest/report.md` shows `Host: claude`, the `implement-exercise` stage `passed`, a real cost
+(not 0), and `implement-exercise/hook-canary.json` shows `"blocked": true`. If the stage fails, send me the report and the
+`attempt-1-events.jsonl` tail; the likely causes are the unverified items above (rule anchoring, tool-result field names).
+
+```bash
+CLAUDE_BIN=claude node pipeline/runner/run.mjs --pipeline verify --feature feature-2 --host claude   # step 2: full verify, cap $25
+```
+
+Step 2 uses the native Claude `review-agent` (now with the two read-only MCP tools); the live-MCP stage starts a disposable backend.
+Expected end state: the review stage returns a verdict and the run stops at the ship gate with No-Ship (S-1, S-4). Afterwards update the
+table at the top of this page with what actually happened. If `claude` is not what you normally use, repeat with
+`CLAUDE_BIN=codemie-claude` as a separate test.
+
+## First live run on Claude (2026-12-07)
+
+`CLAUDE_BIN=claude node pipeline/runner/run.mjs --pipeline implementer-exercise --host claude` completed on the first attempt
+(run folder `.pipeline-runs/20261207T064703-implementer-exercise`, local).
+
+| Check | Observed |
+|---|---|
+| Stages | preflight, worktree, implement-exercise: all passed; 31 s in total |
+| Usage and cost | 3 model calls, 50,327 tokens (26,752 from cache), **$0.123 reported by the host**, well under the $3 cap |
+| Tools the agent used | Read, Read, Grep, Write, Write (no shell) |
+| Path-scoped write rules | both writes succeeded; no permission denials, so the `Edit(...)` allow rules did match |
+| Secrets hook | the canary was blocked (exit code 2); both agent writes were scanned with decision `no-objection` and paired to the tool calls by argument hash. The hook fired twice per write because the project settings and the runner's own settings both register it. |
+| Output validation | the runner compiled the two files itself and ran the exercise tests: "All tests passed"; the guardrail checks found no violations |
+| Role | run as plain markdown from `.github/agents/implementer.agent.md` (no native Claude file), so flagged `nonNativeRole` |
+| Repository | untouched (`git status` empty) |
+
+**Still not proven on Claude:** the full `verify` and `new-feature` pipelines, the review stage with real MCP read tools, the denial paths (a blocked write or a refused permission was not triggered, so those event shapes are still unverified), and a budget stop.
+

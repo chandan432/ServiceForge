@@ -44,6 +44,20 @@ export function validateSpec(specText, { requireProfile = false } = {}) {
   return { ok: errors.length === 0, errors, dodCount: dod };
 }
 
+// The design agent's output contract: a short ADR plus an ordered task plan (see .claude/agents/design-agent.md).
+export function validateDesign(text) {
+  const errors = [];
+  if (!/^## ADR\s*$/m.test(text)) errors.push("missing '## ADR' section");
+  for (const label of ["Context", "Decision", "Reason", "Impact"]) {
+    if (!new RegExp(`(\\*\\*|^#{3,4}\\s*)${label}\\b`, "mi").test(text)) errors.push(`the ADR has no ${label}`);
+  }
+  if (!/^## Plan\s*$/m.test(text)) errors.push("missing '## Plan' section");
+  const taskCount = (text.match(/^\|\s*T-\d+\s*\|/gm) ?? []).length;
+  if (taskCount < 4 || taskCount > 6) errors.push(`the plan needs 4 to 6 tasks (rows starting '| T-01 |'), found ${taskCount}`);
+  if (!/highest[- ]risk/i.test(text)) errors.push("the plan must mark the highest-risk task");
+  return { ok: errors.length === 0, errors, taskCount };
+}
+
 export function validateReviewReport(text) {
   const errors = [];
   const statuses = {};

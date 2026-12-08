@@ -25,6 +25,11 @@ export function approvalRecord({ stageId, approver, note, context, repoRoot, now
     record.artifact = { path: context.specPath, sha256: sha(text), contractSha256: specContractHash(text),
       covers: "intent, scope, assumptions/open questions, Definition of Done, review profile" };
   }
+  if (stageId === "design-approval" && context.designPath && context.workdir) {
+    const file = join(context.workdir, context.designPath);
+    if (!existsSync(file)) throw new Error(`cannot approve: ${context.designPath} does not exist in the run workspace`);
+    record.artifact = { path: context.designPath, sha256: sha(readFileSync(file, "utf8")), covers: "the ADR and the ordered task plan" };
+  }
   return record;
 }
 
