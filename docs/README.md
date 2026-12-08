@@ -2,7 +2,7 @@
 
 Start here to explain or demonstrate the AI-native engineering pipeline built in
 this repository. Every claim below links to the artifact or evidence behind it.
-For the 15-minute presentation, see [demo-15min.md](demo-15min.md); for the longer manual walkthrough, [demo-runbook.md](demo-runbook.md).
+For the manual walkthrough, see [demo-runbook.md](demo-runbook.md).
 
 ## 1. What the pipeline does
 
@@ -66,7 +66,7 @@ Curated, committed copies of two runs: [evidence/](evidence/README.md). Host swi
 | C (implementation agent) | Isolated implementer exercise | [exercise](../pipeline/feature2/implementation-exercise.md), [audit](../pipeline/feature2/implementation-audit.md), [implementer agent](../.github/agents/implementer.agent.md), [code](../pipeline/feature2/exercise/) |
 | C2 | Review layer and hooks | [checklist](../.github/instructions/review-checklist.instructions.md), [review agent](../.github/agents/review-agent.agent.md), [hook](../.github/hooks/), [reports](reviews/), [validation runbook](../pipeline/feature2/c2-validation.md), [planted patch](../pipeline/feature2/c2-planted-violation.patch), [AI-use log](../pipeline/feature2/c2-ai-use-log.md) |
 | Integration | End-to-end wiring of all stages | [orchestration.md](../pipeline/orchestration.md), [pipeline_step.py](../memory_pipeline/pipeline_step.py), [scripts/](../scripts/), this hub |
-| Runner | Automation, limits, recovery, hosts | [pipeline/runner/](../pipeline/runner/), [evidence/](evidence/README.md), [claude-host-assessment.md](claude-host-assessment.md), [demo-15min.md](demo-15min.md) |
+| Runner | Automation, limits, recovery, hosts | [pipeline/runner/](../pipeline/runner/), [evidence/](evidence/README.md), [claude-host-assessment.md](claude-host-assessment.md) |
 
 Slides and handouts are kept locally under `training/` (git-ignored).
 
