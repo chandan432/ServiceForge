@@ -10,6 +10,7 @@ import { StageError } from "./engine.mjs";
 import { startBackend, runMcpAcceptance } from "./mcp-acceptance.mjs";
 import { attest, pairWithHook, renderAttestation } from "./attestation.mjs";
 import { runPublish } from "./publish.mjs";
+import { appendStatus, checkArtifacts, makeReStages, parseVerdict } from "./re-stages.mjs";
 import { contractUnchanged } from "./approval.mjs";
 import { spawnSync } from "node:child_process";
 import {
@@ -48,6 +49,10 @@ export const implementations = {
       if (auth.code !== 0) missing.push("Claude Code is not signed in (a human must sign in; the runner never logs in)");
     } else if (stage.needs?.includes("copilot")) await probe("Copilot CLI (npm install -g @github/copilot; copilot login)", context.copilotBin, ["--version"]);
     if (stage.needs?.includes("java")) await probe("Java 17 (set JAVA_HOME)", context.java, ["-version"]);
+    if (stage.needs?.includes("re")) {
+      await probe("frozen checkpoint tag legacy-frozen-v1 (git tag -l)", "git", ["rev-parse", "--verify", "--quiet", "legacy-frozen-v1^{commit}"]);
+      if (!existsSync(join(context.repoRoot, "scripts/re/node_modules"))) missing.push("scripts/re/node_modules (npm --prefix scripts/re ci)");
+    }
     if (stage.needs?.includes("python")) await probe("memory requirements (.venv or PYTHON)", python(context), ["-c", "import tiktoken, sentence_transformers"]);
     for (const dir of stage.needs?.includes("node_modules") ? ["frontend", "dispatcher-mcp"] : []) {
       if (!existsSync(join(context.repoRoot, dir, "node_modules"))) missing.push(`${dir}/node_modules (npm --prefix ${dir} ci)`);
@@ -63,7 +68,7 @@ export const implementations = {
   async worktree({ stageDir, context, runId }) {
     const path = join(context.runDir, "workspace");
     if (!existsSync(path)) await git(context.repoRoot, "worktree", "add", "-q", "-b", `pipeline/${runId}`, path, "HEAD");
-    for (const dir of ["frontend", "dispatcher-mcp"]) {
+    for (const dir of ["frontend", "dispatcher-mcp", "scripts/re"]) {
       const modules = join(context.repoRoot, dir, "node_modules");
       if (existsSync(modules) && !existsSync(join(path, dir, "node_modules"))) {
         await runCommand("ln", ["-s", modules, join(path, dir, "node_modules")]);
@@ -150,7 +155,7 @@ export const implementations = {
       throw new StageError(auth ? "fatal" : "transient", auth ? `${hostName} is not signed in (${result.host === "claude" ? "sign in with the host's own login" : "run: copilot login"})`
         : `agent exited ${result.exitCode}: ${result.errorTail.trim().split("\n").at(-1)}`, { usage: result.usage });
     }
-    const validation = await validateAgentOutput(stage, result, { cwd, stageDir, context });
+    const validation = await validateAgentOutput(stage, result, { cwd, stageDir, context, attempt });
     if (!validation.ok) throw new StageError("invalid-output", validation.errors.join("; "), { usage: result.usage });
     return {
       summary: `${validation.summary}; ${result.modelCalls} model calls, ${result.usage.total} tokens, ${result.usage.aiCredits} AI credits`,
@@ -159,9 +164,10 @@ export const implementations = {
     };
   },
 
-  async approval({ stageId, context }) {
+  async approval({ stage, stageId, context }) {
     if (context.approvals?.includes(stageId)) return { summary: "approved by a human (--approve)" };
-    throw new StageError("approval", `human approval required for ${context.specPath ?? "the previous stage's output"}`);
+    const artifact = stage.artifact ? fill(stage.artifact, context) : context.specPath ?? "the previous stage's output";
+    throw new StageError("approval", `human approval required for ${artifact}`);
   },
 
   async qa({ stage, stageDir, context }) {
@@ -323,6 +329,24 @@ export const implementations = {
   }
 };
 
+async function outsideScope(cwd, allowed) {
+  return (await changedFiles(cwd)).filter(path => !path.startsWith(".c2-hook-evidence") && !allowed.some(prefix => path.startsWith(prefix)));
+}
+
+Object.assign(implementations, makeReStages(implementations, {
+  step, outsideScope,
+  status: (cwd, stage, extra) => { if (stage.phase) appendStatus(cwd, { phase: stage.phase, step: stage.step ?? stage.agent ?? "stage", ...extra }); }
+}));
+// A stage that declares a `phase` also appends one machine-parseable line to modernization/status.md per outcome.
+for (const [type, run] of Object.entries(implementations)) {
+  implementations[type] = async args => {
+    const cwd = args.context?.workdir ?? args.context?.repoRoot;
+    const line = event => { if (args.stage?.phase && cwd) appendStatus(cwd, { phase: args.stage.phase, step: args.stage.step ?? args.stageId, event }); };
+    try { const result = await run(args); if (type !== "scored-loop" && result?.status !== "skipped") line(args.stage?.event ?? "produced"); return result; }
+    catch (error) { if (error.kind === "approval") line("gate-pending"); else if (error.kind === "gate" && type !== "scored-loop") line("escalated"); throw error; }
+  };
+}
+
 function prepareEvidence(stage, stageDir, context) {
   if (stage.validate !== "review") return {};
   const cwd = context.workdir ?? context.repoRoot;
@@ -398,8 +422,21 @@ function hookEventsSince(cwd, start) {
   return readFileSync(hookLog(cwd), "utf8").trim().split("\n").filter(Boolean).slice(start).map(line => JSON.parse(line));
 }
 
-async function validateAgentOutput(stage, result, { cwd, stageDir, context }) {
+async function validateAgentOutput(stage, result, { cwd, stageDir, context, attempt }) {
   switch (stage.validate) {
+    case "verdict": {
+      writeFileSync(join(stageDir, `validator-report-${attempt}.md`), result.finalMessage ?? "");
+      const parsed = parseVerdict(result.finalMessage);
+      if (!parsed.ok) return { ok: false, errors: [parsed.error] };
+      return { ok: true, errors: [], summary: `validator score ${parsed.verdict.score}`, outputs: { verdictJson: parsed.verdict } };
+    }
+    case "re-artifacts": {
+      const check = await checkArtifacts({ stage, cwd, context, stageDir });
+      const outside = await outsideScope(cwd, stage.scope ?? ["modernization/"]);
+      if (outside.length) check.errors.push(`files changed outside this stage's scope: ${outside.join(", ")} - revert them`);
+      if (check.errors.length) return { ok: false, errors: check.errors.slice(0, 12) };
+      return { ok: true, errors: [], summary: `${check.files.length} artifacts, ${check.citations} citations, required headings verified`, outputs: { artifacts: check.files } };
+    }
     case "design": {
       const changed = (await git(cwd, "status", "--porcelain", "--", "pipeline/design")).split("\n").filter(Boolean);
       const created = changed.map(line => line.slice(3)).filter(path => /^pipeline\/design\/feature-\d+-design\.md$/.test(path));
@@ -463,7 +500,7 @@ async function validateAgentOutput(stage, result, { cwd, stageDir, context }) {
 export const DEVELOPER_SCOPE = ["backend/src/main/", "frontend/src/", "pipeline/features/", "pipeline/design/", "pipeline/decisions/"];
 
 // Dependencies are symlinked into worktrees for the test runs; they are never agent output.
-const NOT_OUTPUT = [":(exclude)frontend/node_modules", ":(exclude)dispatcher-mcp/node_modules", ":(exclude).c2-hook-evidence"];
+const NOT_OUTPUT = [":(exclude)frontend/node_modules", ":(exclude)dispatcher-mcp/node_modules", ":(exclude)scripts/re/node_modules", ":(exclude).c2-hook-evidence"];
 
 async function changedFiles(cwd) {
   await git(cwd, "add", "-N", "--", ".", ...NOT_OUTPUT);

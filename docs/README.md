@@ -39,6 +39,13 @@ Cross-cutting controls:
 - **Decision logs** — [pipeline/decisions/](../pipeline/decisions/) carry named facts from one feature to the next.
 - **Wiring proof** — [pipeline-wiring.test.mjs](../scripts/pipeline-wiring.test.mjs) fails if a stage is missing or inconsistent; [verify-pipeline.sh](../scripts/verify-pipeline.sh) runs it with every suite.
 
+### Module E: reverse engineering and target design
+
+The forward pipeline above ends at the frozen checkpoint (git tag `legacy-frozen-v1`). Two further pipelines on the same runner recover the spec from that code and design the target:
+`reverse-engineer` (scan, analyse, specify, document; two human gates; locked NFR, compliance and regression baselines) and `target-design` (prerequisite gate, architecture + ADRs, plan, stories).
+Deterministic tools (no LLM) are in [scripts/re/](../scripts/re/); the contract and artifact map are in [modernization/README.md](../modernization/README.md).
+Every claim carries a `path:line` citation that a tool checks against the frozen tag; the validator's score is recomputed by the runner.
+
 ### Automated runner
 
 `node pipeline/runner/run.mjs --pipeline <verify|new-feature|implementer-exercise> [--host copilot|claude]`

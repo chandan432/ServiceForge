@@ -145,3 +145,28 @@ test("there is no merge code path, no force push and no other branch is ever pus
   assert.equal(repoSlug("git@github.com:chandan432/ServiceForge.git"), "chandan432/ServiceForge");
   assert.ok(renderPr({ context: { intent: "x", specPath: "s", reviewBlocking: [] }, verdict: "Ship", files: [], blocking: [], recoveries: [], usage: {}, specApproval: "a", designApproval: "b", runId: "r", host: "h", base: "m", branch: "pipeline/r", specTitle: "T", qa: "", mcp: "", audit: "", attestation: "" }).includes("Every checklist item is Pass."));
 });
+
+test("modernization mode: refuses until the gate records say APPROVED, then commits only modernization/ and opens a draft with the human gates in the description", async t => {
+  const env = await setup(t);
+  write(join(env.ws, "modernization/scan/source-inventory.md"), "# inv\n");
+  write(join(env.ws, "modernization/gates/scope-gate.md"), "# Scope gate\n\nStatus: PENDING\n");
+  write(join(env.ws, "modernization/gates/architecture-gate.md"), "# Architecture gate\n\nStatus: APPROVED\n");
+  write(join(env.context.runDir, "scope-approval/approval.json"), JSON.stringify({ approvedBy: "A. Human", approvedAt: "2026-12-10T10:00:00.000Z" }));
+  write(join(env.context.runDir, "architecture-approval/approval.json"), JSON.stringify({ approvedBy: "A. Human", approvedAt: "2026-12-10T11:00:00.000Z" }));
+  const context = { ...env.context, reviewVerdict: undefined, intent: "Reverse engineer the frozen checkpoint" };
+  const stage = { kind: "reverse-engineering" };
+  await assert.rejects(runPublish({ stage, context, stageDir: env.stageDir }), error => error.kind === "fatal" && /scope-gate\.md is not APPROVED/.test(error.message));
+  assert.equal(env.requests.length, 0, "no GitHub call before the gates are signed");
+  write(join(env.ws, "modernization/gates/scope-gate.md"), "# Scope gate\n\nStatus: APPROVED\n");
+  const result = await runPublish({ stage, context, stageDir: env.stageDir });
+  assert.match(result.summary, /draft PR #12/);
+  const committed = git(env.ws, "show", "--name-only", "--format=%B", "HEAD");
+  assert.match(committed, /modernization\/scan\/source-inventory\.md/);
+  assert.doesNotMatch(committed, /backend\/src|stray-file|pipeline\/features/, "only modernization/ is committed in this mode");
+  const post = env.requests.find(request => request.method === "POST");
+  assert.equal(post.body.draft, true);
+  assert.equal(post.body.title, "Module E1: reverse engineering of the frozen legacy checkpoint");
+  for (const heading of ["## Summary", "## What this adds", "## Evidence", "## Human gates", "## Known limits", "## AI-use disclosure", "## How to review"]) assert.ok(post.body.body.includes(heading), heading);
+  assert.match(post.body.body, /`scope-approval`: approved by A\. Human on 2026-12-10/);
+  assert.match(post.body.body, /`architecture-approval`: approved by A\. Human on 2026-12-10/);
+});

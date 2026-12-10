@@ -43,6 +43,7 @@ For a guided tour of every stage and its evidence, start at [`docs/README.md`](d
 | Dispatcher MCP server (Feature 4) | `dispatcher-mcp/` |
 | One-command pipeline verification | `scripts/verify-pipeline.sh` |
 | Automated runner (limits, recovery, hosts, reports) | `pipeline/runner/run.mjs`; curated run evidence in `docs/evidence/` |
+| Reverse engineering and target design (Module E): contract, artifacts, gates | `modernization/README.md`; tools `scripts/re/`; pipelines `reverse-engineer` and `target-design` in `pipeline/runner/pipeline.config.json`; frozen subject = git tag `legacy-frozen-v1` |
 | Feature specifications (one file per feature — see the [feature-spec convention](pipeline/features/feature-1-technician-availability.md)) | `pipeline/features/feature-N-<slug>.md` |
 | Decisions made while building a feature (what later features must remember) | `pipeline/decisions/feature-N-decisions.md` |
 | Project-wide rules | `pipeline/rules/*.md` — currently includes `no-overlap-booking.md` |

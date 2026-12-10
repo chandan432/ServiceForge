@@ -44,7 +44,7 @@ if (runId) {
   if (!existsSync(saved)) { console.error(`No run ${runId} in ${runsDir}`); process.exit(1); }
   args = JSON.parse(readFileSync(saved, "utf8"));
 } else {
-  args = { pipeline: values.pipeline ?? "verify", feature: values.feature ?? (values.intent ? "" : "feature-2"), intent: values.intent ?? "",
+  args = { pipeline: values.pipeline ?? "verify", feature: values.feature ?? (values.intent ? "" : "feature-2"), intent: values.intent ?? config.pipelines[values.pipeline ?? ""]?.defaultIntent ?? "",
     host: values.host ?? process.env.PIPELINE_HOST ?? "copilot",
     publish: Boolean(values.publish || values["publish-no-ship"]), publishNoShip: Boolean(values["publish-no-ship"]) };
   if (!["copilot", "claude"].includes(args.host)) { console.error(`Unknown host ${args.host}; use copilot or claude`); process.exit(1); }
@@ -54,6 +54,7 @@ if (runId) {
 }
 const runDir = join(runsDir, runId);
 const pipeline = { name: args.pipeline, ...config.pipelines[args.pipeline] };
+config.runLimits = { ...config.runLimits, ...pipeline.runLimits };
 if (!values.resume) {
   rmSync(runDir, { recursive: true, force: true });
   mkdirSync(runDir, { recursive: true });
@@ -67,7 +68,7 @@ const javaHome = process.env.JAVA_HOME || (() => {
 })();
 const previous = loadState(runDir);
 const context = {
-  repoRoot, runDir, runId, intent: args.intent, feature: args.feature,
+  repoRoot, runDir, runId, intent: args.intent, feature: args.feature, reRef: process.env.RE_REF ?? "legacy-frozen-v1",
   ...(config.features[args.feature] ?? {}),
   host: args.host ?? "copilot", agentHost: args.host ?? "copilot",
   agentBin: (args.host ?? "copilot") === "claude" ? (process.env.CLAUDE_BIN || "claude") : (process.env.COPILOT_BIN || "copilot"),
@@ -85,7 +86,7 @@ if (values.approve?.length && previous) {
   const approver = values["approved-by"] || (() => { try { return execFileSync("git", ["config", "user.name"], { cwd: repoRoot, encoding: "utf8" }).trim(); } catch { return ""; } })();
   if (!approver) { console.error("Approvals need --approved-by \"<name>\" (no git user.name to default to)."); process.exit(1); }
   for (const stageId of values.approve) {
-    const record = approvalRecord({ stageId, approver, note: values["approval-note"] ?? "", context: previous.context, repoRoot });
+    const record = approvalRecord({ stageId, approver, note: values["approval-note"] ?? "", context: previous.context, repoRoot, stage: config.stages[stageId] });
     mkdirSync(join(runDir, stageId), { recursive: true });
     writeFileSync(join(runDir, stageId, "approval.json"), JSON.stringify(record, null, 2) + "\n");
     appendFileSync(join(runDir, "approvals.jsonl"), JSON.stringify(record) + "\n");

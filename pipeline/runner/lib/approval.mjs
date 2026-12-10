@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { expand } from "./re-stages.mjs";
 
 const sha = text => createHash("sha256").update(text).digest("hex");
 
@@ -16,7 +17,7 @@ export function specContract(specText) {
 
 export function specContractHash(specText) { return sha(specContract(specText)); }
 
-export function approvalRecord({ stageId, approver, note, context, repoRoot, now = new Date() }) {
+export function approvalRecord({ stageId, approver, note, context, repoRoot, stage, now = new Date() }) {
   const record = { stage: stageId, approvedBy: approver, approvedAt: now.toISOString(), note, artifact: null };
   if (stageId === "spec-approval" && context.specPath && context.workdir) {
     const file = join(context.workdir, context.specPath);
@@ -29,6 +30,13 @@ export function approvalRecord({ stageId, approver, note, context, repoRoot, now
     const file = join(context.workdir, context.designPath);
     if (!existsSync(file)) throw new Error(`cannot approve: ${context.designPath} does not exist in the run workspace`);
     record.artifact = { path: context.designPath, sha256: sha(readFileSync(file, "utf8")), covers: "the ADR and the ordered task plan" };
+  }
+  if (stage?.approves && context.workdir) {
+    const fill = template => template.replace(/\{(\w+)\}/g, (_, key) => context[key] ?? `{${key}}`);
+    const files = stage.approves.flatMap(pattern => expand(context.workdir, fill(pattern)))
+      .map(path => ({ path, sha256: sha(readFileSync(join(context.workdir, path), "utf8")) }));
+    if (!files.length) throw new Error(`cannot approve: none of ${stage.approves.join(", ")} exist in the run workspace`);
+    record.artifact = { path: files[0].path, sha256: sha(files.map(file => `${file.path}:${file.sha256}`).join("\n")), files, covers: stage.covers ?? "the listed artifacts" };
   }
   return record;
 }

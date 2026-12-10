@@ -1,0 +1,10 @@
+{
+  "name": "serviceforge-re-tools",
+  "private": true,
+  "type": "module",
+  "description": "Deterministic Step 0 tools for the reverse-engineering phases (no LLM, no API key)",
+  "dependencies": {
+    "web-tree-sitter": "0.25.10",
+    "tree-sitter-wasms": "0.1.13"
+  }
+}

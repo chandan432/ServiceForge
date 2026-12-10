@@ -145,7 +145,7 @@ test("runner config: every pipeline stage exists, has limits, and agent stages n
 test("CI runs the pipeline controls and every test suite", () => {
   const workflow = read(".github/workflows/feature2-validation.yml");
   for (const command of ["scripts/pipeline-wiring.test.mjs", ".github/hooks/secrets-scan.test.mjs", "pipeline/runner/test/runner.test.mjs", "pipeline/runner/test/hosts.test.mjs", "pipeline/runner/test/stages.test.mjs",
-    "pipeline/runner/test/attestation.test.mjs", "pipeline/runner/test/evidence.test.mjs", "pipeline/runner/test/publish.test.mjs",
+    "pipeline/runner/test/attestation.test.mjs", "pipeline/runner/test/evidence.test.mjs", "pipeline/runner/test/publish.test.mjs", "pipeline/runner/test/re-stages.test.mjs",
     "memory_pipeline.test_pipeline", "./mvnw -B test", "dispatcher-mcp/test/feature-4.test.mjs"]) {
     assert.ok(workflow.includes(command), `workflow does not run ${command}`);
   }
@@ -280,4 +280,51 @@ test("the new-feature pipeline publishes a draft PR after the review and before 
   assert.ok(ids.indexOf("review") < ids.indexOf("memory-write") && ids.indexOf("memory-write") < ids.indexOf("publish") && ids.indexOf("publish") < ids.indexOf("ship-gate"), ids.join(" > "));
   assert.equal(config.stages.publish.type, "publish");
   assert.ok(!ids.some(id => /merge/i.test(id)), "no merge stage");
+});
+
+test("the reverse-engineering and target-design pipelines keep their gates in order and never skip a human sign-off", () => {
+  const config = JSON.parse(read("pipeline/runner/pipeline.config.json"));
+  const idx = (list, id) => { const i = list.indexOf(id); assert.ok(i >= 0, `${id} is missing from ${list.join(" > ")}`); return i; };
+  const e1 = config.pipelines["reverse-engineer"].stages;
+  for (const [before, after] of [["scan-docs", "analyse"], ["analyse", "specify"], ["specify", "scope-approval"], ["scope-approval", "scope-record"], ["scope-record", "c4-as-is"], ["test-baseline", "lock"],
+    ["lock", "architecture-approval"], ["citations", "architecture-approval"], ["architecture-approval", "architecture-record"], ["architecture-record", "lock-verify"], ["lock-verify", "publish-re"]]) {
+    assert.ok(idx(e1, before) < idx(e1, after), `${before} must come before ${after}`);
+  }
+  const e2 = config.pipelines["target-design"].stages;
+  assert.equal(e2[idx(e2, "worktree") + 1], "prerequisites", "the prerequisite gate runs before any design work");
+  for (const [before, after] of [["prerequisites", "architecture"], ["architecture", "target-approval"], ["target-approval", "target-record"], ["target-record", "plan"], ["plan", "stories"], ["stories", "publish-e2"]]) {
+    assert.ok(idx(e2, before) < idx(e2, after), `${before} must come before ${after}`);
+  }
+  assert.equal(config.stages["publish-re"].kind, "reverse-engineering");
+  assert.equal(config.stages["publish-e2"].kind, "target-design");
+  assert.deepEqual(config.stages.prerequisites.approvedGates, ["modernization/gates/scope-gate.md", "modernization/gates/architecture-gate.md"]);
+  assert.equal(config.stages.prerequisites.verifyLocks, true);
+});
+
+test("every agent the modernization stages use exists on both surfaces, validators are read-only, and every skill they load exists", () => {
+  const config = JSON.parse(read("pipeline/runner/pipeline.config.json"));
+  const used = [];
+  for (const stage of Object.values(config.stages)) {
+    if (stage.type === "agent" && stage.phase) used.push({ agent: stage.agent, writes: true, skills: stage.skills });
+    if (stage.type === "scored-loop") { used.push({ agent: stage.producer.agent, writes: true, skills: stage.skills }); used.push({ agent: stage.validator.agent, writes: false, skills: [] }); }
+  }
+  assert.ok(used.length >= 12, "the modernization stages use their agents");
+  for (const { agent, writes, skills } of used) {
+    const claude = read(`.claude/agents/${agent}.md`);
+    assert.ok(read(`.github/agents/${agent}.agent.md`), `${agent} has no Copilot surface`);
+    const tools = (claude.match(/^tools:\s*(.+)$/m) ?? [])[1] ?? "";
+    if (!writes) assert.ok(!/\b(Write|Edit|Bash|MultiEdit)\b/.test(tools), `validator ${agent} must be read-only, has: ${tools}`);
+    for (const skill of skills ?? []) assert.ok(read(`.claude/skills/${skill}/SKILL.md`), `skill ${skill} is missing`);
+  }
+});
+
+test("the frozen checkpoint tag exists and the deterministic tools read from it, never from the working tree", () => {
+  const tag = spawnSync("git", ["rev-parse", "--verify", "legacy-frozen-v1^{commit}"], { cwd: root, encoding: "utf8" });
+  assert.equal(tag.status, 0, "git tag legacy-frozen-v1 is missing");
+  assert.match(tag.stdout.trim(), /^[0-9a-f]{40}$/);
+  const snapshot = read("scripts/re/lib/snapshot.mjs");
+  assert.match(snapshot, /git\("show", `\$\{REF\}:\$\{file\}`\)/, "files are read with git show at the tag");
+  for (const tool of ["census", "deps", "security", "graph", "dead-code", "coverage-map", "cite-check"]) {
+    assert.ok(!/readFileSync\([^)]*(backend|frontend|dispatcher-mcp)\//.test(read(`scripts/re/${tool}.mjs`)), `${tool}.mjs must not read subject files from the working tree`);
+  }
 });

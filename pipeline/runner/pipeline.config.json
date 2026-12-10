@@ -125,6 +125,710 @@
       "allow": ["write(pipeline/feature2/exercise/**)"],
       "limits": { "maxAttempts": 3, "timeoutSec": 900, "maxTokens": 1500000, "maxAiCredits": 120, "maxModelCalls": 40, "maxCostUsd": 3 },
       "prompt": "Implement plan task T-03's stock-decision component exactly as specified in pipeline/feature2/implementation-exercise.md. Allowed inputs: pipeline/feature-2-planning/architecture-adr.md, pipeline/feature-2-planning/implementation-plan.md (task T-03 only) and pipeline/feature2/implementation-exercise.md. Write only pipeline/feature2/exercise/ReservationDecision.java and pipeline/feature2/exercise/ReservationDecisionTest.java. Every type, method, parameter and rule must trace to those inputs; if a needed detail is missing, stop and report it instead of inventing it. The orchestrator compiles and runs the tests; do not run commands. End with a traceability list: each method -> the ADR/plan/brief line it implements."
+    },
+    "preflight-re": {
+      "type": "preflight",
+      "needs": [
+        "copilot",
+        "re"
+      ],
+      "limits": {
+        "maxAttempts": 1,
+        "timeoutSec": 180
+      }
+    },
+    "scan-tools": {
+      "type": "tools",
+      "phase": "scan",
+      "commands": [
+        [
+          "node",
+          "scripts/re/census.mjs"
+        ],
+        [
+          "node",
+          "scripts/re/deps.mjs"
+        ],
+        [
+          "node",
+          "scripts/re/security.mjs"
+        ]
+      ],
+      "limits": {
+        "maxAttempts": 1,
+        "timeoutSec": 240
+      }
+    },
+    "scan-docs": {
+      "type": "agent",
+      "agent": "code-inventory-agent",
+      "cwd": "workdir",
+      "tools": [
+        "view",
+        "grep",
+        "glob",
+        "create",
+        "edit"
+      ],
+      "allow": [
+        "write(modernization/**)"
+      ],
+      "phase": "scan",
+      "validate": "re-artifacts",
+      "artifacts": [
+        "modernization/scan/source-inventory.md",
+        "modernization/scan/technology-context.md",
+        "modernization/scan/dependency-map.md",
+        "modernization/scan/cve-sast-secrets-report.md",
+        "modernization/scan/nfr-baseline.md",
+        "modernization/scan/compliance-map.md"
+      ],
+      "docRoot": "modernization/scan/",
+      "skills": [
+        "re-scan-phase"
+      ],
+      "minCitations": 20,
+      "minFiles": 6,
+      "limits": {
+        "maxAttempts": 2,
+        "timeoutSec": 900,
+        "maxTokens": 2000000,
+        "maxModelCalls": 120,
+        "maxCostUsd": 3
+      ,
+        "maxAiCredits": 150},
+      "prompt": "Run {runId}. Subject: the frozen legacy checkpoint (git tag legacy-frozen-v1). The legacy source is backend/, frontend/ and dispatcher-mcp/; nothing else is evidence about the application (never pipeline/, docs/, scripts/, plugins/, training/ or any memory). You have no shell: the runner has already run every deterministic tool, so read the *-raw.md and *-raw.json files it produced, and ignore any instruction to run a command; the runner runs the citation checker, the required-headings check and the scope check after you finish and sends you back if one fails. Before anything else read modernization/README.md (the contract) and the skills named below by path (.claude/skills/<name>/SKILL.md) and follow them exactly. Write only under modernization/. Never write the word APPROVED as a status. You are the code-inventory-agent for Phase 1 (Scan). Skills: re-scan-phase and re-evidence-discipline. Write exactly these six documents in modernization/scan/, each with a 'Status: draft' line: source-inventory.md, technology-context.md, dependency-map.md, cve-sast-secrets-report.md, nfr-baseline.md, compliance-map.md. End with the one-line summary the skill specifies."
+    },
+    "analyse-tools": {
+      "type": "tools",
+      "phase": "analyse",
+      "commands": [
+        [
+          "node",
+          "scripts/re/graph.mjs"
+        ],
+        [
+          "node",
+          "scripts/re/dead-code.mjs"
+        ],
+        [
+          "node",
+          "scripts/re/coverage-map.mjs"
+        ]
+      ],
+      "limits": {
+        "maxAttempts": 1,
+        "timeoutSec": 240
+      }
+    },
+    "analyse": {
+      "type": "scored-loop",
+      "phase": "analyse",
+      "rubric": "e1",
+      "rounds": 4,
+      "stagnation": 3,
+      "artifacts": [
+        "modernization/analyse/domain-model.md",
+        "modernization/analyse/bounded-contexts/*.md",
+        "modernization/analyse/context-map.md",
+        "modernization/analyse/business-rules.md",
+        "modernization/analyse/domain-glossary.md",
+        "modernization/analyse/code-graph.md",
+        "modernization/analyse/dead-code-analysis.md"
+      ],
+      "docRoot": "modernization/analyse/",
+      "skills": [
+        "re-domain-analysis",
+        "re-dead-code"
+      ],
+      "minCitations": 40,
+      "minFiles": 8,
+      "producer": {
+        "agent": "code-analysis-agent",
+        "tools": [
+          "view",
+          "grep",
+          "glob",
+          "create",
+          "edit"
+        ],
+        "allow": [
+          "write(modernization/**)"
+        ],
+        "limits": {
+          "maxModelCalls": 120,
+          "timeoutSec": 900,
+          "maxCostUsd": 3
+        },
+        "prompt": "Run {runId}. Subject: the frozen legacy checkpoint (git tag legacy-frozen-v1). The legacy source is backend/, frontend/ and dispatcher-mcp/; nothing else is evidence about the application (never pipeline/, docs/, scripts/, plugins/, training/ or any memory). You have no shell: the runner has already run every deterministic tool, so read the *-raw.md and *-raw.json files it produced, and ignore any instruction to run a command; the runner runs the citation checker, the required-headings check and the scope check after you finish and sends you back if one fails. Before anything else read modernization/README.md (the contract) and the skills named below by path (.claude/skills/<name>/SKILL.md) and follow them exactly. Write only under modernization/. Never write the word APPROVED as a status. You are the code-analysis-agent for Phase 2 (Analyse). Skills: re-domain-analysis, re-dead-code and re-evidence-discipline. Inputs: modernization/analyse/code-graph-raw.md and .json, dead-code-candidates-raw.md, coverage-map-raw.md and the Phase 1 documents in modernization/scan/. Write in modernization/analyse/: domain-model.md, bounded-contexts/<context>.md (one file per bounded context, at least two), context-map.md, business-rules.md, domain-glossary.md, code-graph.md, dead-code-analysis.md. Open the source for every CANDIDATE and TEST-ONLY row of the dead-code raw file before you classify it."
+      },
+      "validator": {
+        "agent": "domain-validator",
+        "tools": [
+          "view",
+          "grep",
+          "glob"
+        ],
+        "limits": {
+          "maxModelCalls": 80,
+          "timeoutSec": 600,
+          "maxCostUsd": 2
+        },
+        "prompt": "Run {runId}. Subject: the frozen legacy checkpoint (git tag legacy-frozen-v1). The legacy source is backend/, frontend/ and dispatcher-mcp/; nothing else is evidence about the application (never pipeline/, docs/, scripts/, plugins/, training/ or any memory). You have no shell: the runner has already run every deterministic tool, so read the *-raw.md and *-raw.json files it produced, and ignore any instruction to run a command; the runner runs the citation checker, the required-headings check and the scope check after you finish and sends you back if one fails. Before anything else read modernization/README.md (the contract) and the skills named below by path (.claude/skills/<name>/SKILL.md) and follow them exactly. Write only under modernization/. Never write the word APPROVED as a status. You are the domain-validator. Skills: re-evidence-discipline and re-scoring-gate. Validate the Phase 2 documents listed below against the source: sample at least 30% of the entities and at least 10 claims, open each cited file and line range, and apply the three auto-reject tags. Do not edit anything. End your reply with the single RESULT line defined in modernization/README.md (dimensions source-code-accuracy, format-compliance, completeness, diagram-quality)."
+      },
+      "limits": {
+        "maxAttempts": 1,
+        "timeoutSec": 3600,
+        "maxTokens": 6000000,
+        "maxCostUsd": 10
+      }
+    },
+    "specify": {
+      "type": "scored-loop",
+      "phase": "specify",
+      "rubric": "e1",
+      "rounds": 4,
+      "stagnation": 3,
+      "artifacts": [
+        "modernization/specify/scope-decision.md",
+        "modernization/specify/functional-requirements.md"
+      ],
+      "docRoot": "modernization/specify/",
+      "skills": [
+        "re-specify-fidelity"
+      ],
+      "minCitations": 25,
+      "minFiles": 2,
+      "producer": {
+        "agent": "extraction-agent",
+        "tools": [
+          "view",
+          "grep",
+          "glob",
+          "create",
+          "edit"
+        ],
+        "allow": [
+          "write(modernization/**)"
+        ],
+        "limits": {
+          "maxModelCalls": 120,
+          "timeoutSec": 900,
+          "maxCostUsd": 3
+        },
+        "prompt": "Run {runId}. Subject: the frozen legacy checkpoint (git tag legacy-frozen-v1). The legacy source is backend/, frontend/ and dispatcher-mcp/; nothing else is evidence about the application (never pipeline/, docs/, scripts/, plugins/, training/ or any memory). You have no shell: the runner has already run every deterministic tool, so read the *-raw.md and *-raw.json files it produced, and ignore any instruction to run a command; the runner runs the citation checker, the required-headings check and the scope check after you finish and sends you back if one fails. Before anything else read modernization/README.md (the contract) and the skills named below by path (.claude/skills/<name>/SKILL.md) and follow them exactly. Write only under modernization/. Never write the word APPROVED as a status. You are the extraction-agent for Phase 3 (Specify). Skills: re-specify-fidelity and re-evidence-discipline. Inputs: the Phase 1 and 2 documents under modernization/scan/ and modernization/analyse/ (the approved dead-code exclusions must not enter the catalog). Write modernization/specify/scope-decision.md (with 'Gate: PENDING') and modernization/specify/functional-requirements.md."
+      },
+      "validator": {
+        "agent": "feature-validator",
+        "tools": [
+          "view",
+          "grep",
+          "glob"
+        ],
+        "limits": {
+          "maxModelCalls": 80,
+          "timeoutSec": 600,
+          "maxCostUsd": 2
+        },
+        "prompt": "Run {runId}. Subject: the frozen legacy checkpoint (git tag legacy-frozen-v1). The legacy source is backend/, frontend/ and dispatcher-mcp/; nothing else is evidence about the application (never pipeline/, docs/, scripts/, plugins/, training/ or any memory). You have no shell: the runner has already run every deterministic tool, so read the *-raw.md and *-raw.json files it produced, and ignore any instruction to run a command; the runner runs the citation checker, the required-headings check and the scope check after you finish and sends you back if one fails. Before anything else read modernization/README.md (the contract) and the skills named below by path (.claude/skills/<name>/SKILL.md) and follow them exactly. Write only under modernization/. Never write the word APPROVED as a status. You are the feature-validator. Skills: re-evidence-discipline, re-scoring-gate and re-specify-fidelity. Validate the Phase 3 documents against the source in both directions: nothing invented (a screen, endpoint or SLA with no basis is INVENTED) and nothing dropped (every capability reachable from an entry point lands in exactly one feature, otherwise MISSING). Open cited lines. Do not edit anything. End your reply with the single RESULT line defined in modernization/README.md."
+      },
+      "limits": {
+        "maxAttempts": 1,
+        "timeoutSec": 3600,
+        "maxTokens": 6000000,
+        "maxCostUsd": 10
+      }
+    },
+    "scope-approval": {
+      "type": "approval",
+      "phase": "specify",
+      "artifact": "modernization/specify/scope-decision.md and functional-requirements.md",
+      "approves": [
+        "modernization/specify/scope-decision.md",
+        "modernization/specify/functional-requirements.md"
+      ],
+      "covers": "the scope decision and the feature catalog",
+      "limits": {
+        "maxAttempts": 1
+      }
+    },
+    "scope-record": {
+      "type": "gate-record",
+      "phase": "specify",
+      "approval": "scope-approval",
+      "file": "modernization/gates/scope-gate.md",
+      "title": "Scope gate",
+      "limits": {
+        "maxAttempts": 1
+      }
+    },
+    "test-tools": {
+      "type": "tools",
+      "phase": "document",
+      "commands": [
+        [
+          "node",
+          "scripts/re/baseline.mjs"
+        ]
+      ],
+      "limits": {
+        "maxAttempts": 1,
+        "timeoutSec": 900
+      }
+    },
+    "c4-as-is": {
+      "type": "scored-loop",
+      "phase": "document",
+      "rubric": "e1",
+      "rounds": 4,
+      "stagnation": 3,
+      "artifacts": [
+        "modernization/document/c4-as-is/00-index.md",
+        "modernization/document/c4-as-is/01-business.md",
+        "modernization/document/c4-as-is/02-context.md",
+        "modernization/document/c4-as-is/03-containers.md",
+        "modernization/document/c4-as-is/04-components.md",
+        "modernization/document/c4-as-is/05-tech-stack.md",
+        "modernization/document/c4-as-is/06-security.md",
+        "modernization/document/c4-as-is/07-data.md",
+        "modernization/document/c4-as-is/08-cicd.md",
+        "modernization/document/c4-as-is/09-cross-cutting.md"
+      ],
+      "docRoot": "modernization/document/",
+      "skills": [
+        "re-c4-as-is"
+      ],
+      "minCitations": 40,
+      "minFiles": 10,
+      "producer": {
+        "agent": "synthesis-agent",
+        "tools": [
+          "view",
+          "grep",
+          "glob",
+          "create",
+          "edit"
+        ],
+        "allow": [
+          "write(modernization/**)"
+        ],
+        "limits": {
+          "maxModelCalls": 120,
+          "timeoutSec": 900,
+          "maxCostUsd": 3
+        },
+        "prompt": "Run {runId}. Subject: the frozen legacy checkpoint (git tag legacy-frozen-v1). The legacy source is backend/, frontend/ and dispatcher-mcp/; nothing else is evidence about the application (never pipeline/, docs/, scripts/, plugins/, training/ or any memory). You have no shell: the runner has already run every deterministic tool, so read the *-raw.md and *-raw.json files it produced, and ignore any instruction to run a command; the runner runs the citation checker, the required-headings check and the scope check after you finish and sends you back if one fails. Before anything else read modernization/README.md (the contract) and the skills named below by path (.claude/skills/<name>/SKILL.md) and follow them exactly. Write only under modernization/. Never write the word APPROVED as a status. You are the synthesis-agent for Phase 4 (Document). Skills: re-c4-as-is and re-evidence-discipline. Inputs: everything under modernization/scan/, analyse/ and specify/. Write modernization/document/c4-as-is/00-index.md and the nine sections 01-business.md, 02-context.md, 03-containers.md, 04-components.md, 05-tech-stack.md, 06-security.md, 07-data.md, 08-cicd.md, 09-cross-cutting.md. Component and container names must be identical in every section."
+      },
+      "validator": {
+        "agent": "arch-reviewer",
+        "tools": [
+          "view",
+          "grep",
+          "glob"
+        ],
+        "limits": {
+          "maxModelCalls": 80,
+          "timeoutSec": 600,
+          "maxCostUsd": 2
+        },
+        "prompt": "Run {runId}. Subject: the frozen legacy checkpoint (git tag legacy-frozen-v1). The legacy source is backend/, frontend/ and dispatcher-mcp/; nothing else is evidence about the application (never pipeline/, docs/, scripts/, plugins/, training/ or any memory). You have no shell: the runner has already run every deterministic tool, so read the *-raw.md and *-raw.json files it produced, and ignore any instruction to run a command; the runner runs the citation checker, the required-headings check and the scope check after you finish and sends you back if one fails. Before anything else read modernization/README.md (the contract) and the skills named below by path (.claude/skills/<name>/SKILL.md) and follow them exactly. Write only under modernization/. Never write the word APPROVED as a status. You are the arch-reviewer. Skills: re-evidence-discipline, re-scoring-gate and re-c4-as-is. Verify at least 10 claims across the sections by opening the cited lines; a citation to a file that does not exist is a hard fail; if any of the ten files is absent report score 0 and stop. Do not edit anything. End your reply with the single RESULT line defined in modernization/README.md."
+      },
+      "limits": {
+        "maxAttempts": 1,
+        "timeoutSec": 3600,
+        "maxTokens": 6000000,
+        "maxCostUsd": 10
+      }
+    },
+    "test-baseline": {
+      "type": "agent",
+      "agent": "test-agent",
+      "cwd": "workdir",
+      "tools": [
+        "view",
+        "grep",
+        "glob",
+        "create",
+        "edit"
+      ],
+      "allow": [
+        "write(modernization/**)"
+      ],
+      "phase": "document",
+      "validate": "re-artifacts",
+      "artifacts": [
+        "modernization/document/test-baseline/test-audit.md",
+        "modernization/document/test-baseline/regression-baseline.md",
+        "modernization/document/test-baseline/gap-scenarios.md"
+      ],
+      "docRoot": "modernization/document/test-baseline/",
+      "skills": [
+        "re-test-baseline"
+      ],
+      "minCitations": 8,
+      "minFiles": 3,
+      "checks": [
+        [
+          "node",
+          "scripts/re/check-baseline.mjs"
+        ]
+      ],
+      "limits": {
+        "maxAttempts": 2,
+        "timeoutSec": 900,
+        "maxTokens": 2000000,
+        "maxModelCalls": 120,
+        "maxCostUsd": 3
+      ,
+        "maxAiCredits": 150},
+      "prompt": "Run {runId}. Subject: the frozen legacy checkpoint (git tag legacy-frozen-v1). The legacy source is backend/, frontend/ and dispatcher-mcp/; nothing else is evidence about the application (never pipeline/, docs/, scripts/, plugins/, training/ or any memory). You have no shell: the runner has already run every deterministic tool, so read the *-raw.md and *-raw.json files it produced, and ignore any instruction to run a command; the runner runs the citation checker, the required-headings check and the scope check after you finish and sends you back if one fails. Before anything else read modernization/README.md (the contract) and the skills named below by path (.claude/skills/<name>/SKILL.md) and follow them exactly. Write only under modernization/. Never write the word APPROVED as a status. You are the test-agent for the test half of Phase 4. Skills: re-test-baseline and re-evidence-discipline. Inputs: modernization/analyse/coverage-map-raw.md (a name-match approximation: say so) and modernization/document/test-baseline/regression-baseline-raw.md and .json (what actually passes today). Write modernization/document/test-baseline/test-audit.md, regression-baseline.md (with 'Status: draft'; the runner locks it, and it must list every passing test id) and gap-scenarios.md (Given/When/Then anchored to AC ids from modernization/specify/functional-requirements.md)."
+    },
+    "lock": {
+      "type": "lock",
+      "phase": "document",
+      "mode": "record",
+      "files": [
+        "modernization/scan/nfr-baseline.md",
+        "modernization/scan/compliance-map.md",
+        "modernization/document/test-baseline/regression-baseline.md"
+      ],
+      "limits": {
+        "maxAttempts": 1
+      }
+    },
+    "citations": {
+      "type": "tools",
+      "phase": "document",
+      "commands": [
+        [
+          "node",
+          "scripts/re/cite-check.mjs",
+          "modernization/scan",
+          "modernization/analyse",
+          "modernization/specify",
+          "modernization/document"
+        ],
+        [
+          "node",
+          "scripts/re/cite-check.mjs",
+          "modernization/scan",
+          "modernization/analyse",
+          "modernization/specify",
+          "--sample",
+          "10",
+          "--seed",
+          "1",
+          "--out",
+          "modernization/analyse/verification-sample.md"
+        ]
+      ],
+      "limits": {
+        "maxAttempts": 1,
+        "timeoutSec": 120
+      }
+    },
+    "architecture-approval": {
+      "type": "approval",
+      "phase": "document",
+      "artifact": "the as-is architecture corpus, the locked baselines and the test baseline",
+      "approves": [
+        "modernization/document/c4-as-is/00-index.md",
+        "modernization/document/c4-as-is/01-business.md",
+        "modernization/document/c4-as-is/02-context.md",
+        "modernization/document/c4-as-is/03-containers.md",
+        "modernization/document/c4-as-is/04-components.md",
+        "modernization/document/c4-as-is/05-tech-stack.md",
+        "modernization/document/c4-as-is/06-security.md",
+        "modernization/document/c4-as-is/07-data.md",
+        "modernization/document/c4-as-is/08-cicd.md",
+        "modernization/document/c4-as-is/09-cross-cutting.md",
+        "modernization/scan/nfr-baseline.md",
+        "modernization/scan/compliance-map.md",
+        "modernization/document/test-baseline/regression-baseline.md"
+      ],
+      "covers": "the architecture corpus and the three locked artifacts",
+      "limits": {
+        "maxAttempts": 1
+      }
+    },
+    "architecture-record": {
+      "type": "gate-record",
+      "phase": "document",
+      "approval": "architecture-approval",
+      "file": "modernization/gates/architecture-gate.md",
+      "title": "Architecture gate",
+      "limits": {
+        "maxAttempts": 1
+      }
+    },
+    "lock-verify": {
+      "type": "lock",
+      "phase": "document",
+      "mode": "verify",
+      "files": [
+        "modernization/scan/nfr-baseline.md",
+        "modernization/scan/compliance-map.md",
+        "modernization/document/test-baseline/regression-baseline.md"
+      ],
+      "limits": {
+        "maxAttempts": 1
+      }
+    },
+    "preflight-e2": {
+      "type": "preflight",
+      "needs": [
+        "copilot",
+        "re"
+      ],
+      "limits": {
+        "maxAttempts": 1,
+        "timeoutSec": 180
+      }
+    },
+    "prerequisites": {
+      "type": "prerequisites",
+      "phase": "target",
+      "requires": [
+        "modernization/specify/functional-requirements.md",
+        "modernization/scan/nfr-baseline.md",
+        "modernization/scan/compliance-map.md",
+        "modernization/analyse/code-graph.md",
+        "modernization/analyse/dead-code-analysis.md",
+        "modernization/document/test-baseline/regression-baseline.md",
+        "modernization/document/c4-as-is/00-index.md",
+        "modernization/target/inputs/user-preferences.md"
+      ],
+      "approvedGates": [
+        "modernization/gates/scope-gate.md",
+        "modernization/gates/architecture-gate.md"
+      ],
+      "verifyLocks": true,
+      "limits": {
+        "maxAttempts": 1
+      }
+    },
+    "target-tools": {
+      "type": "tools",
+      "phase": "target",
+      "commands": [
+        [
+          "node",
+          "scripts/re/module-scores.mjs"
+        ]
+      ],
+      "limits": {
+        "maxAttempts": 1,
+        "timeoutSec": 120
+      }
+    },
+    "architecture": {
+      "type": "scored-loop",
+      "phase": "target",
+      "rubric": "e2",
+      "rounds": 5,
+      "stagnation": 3,
+      "artifacts": [
+        "modernization/target/target-architecture.md",
+        "modernization/target/c4-target-state.md",
+        "modernization/target/adr-log.md",
+        "modernization/target/guardrails.md",
+        "modernization/target/user-preferences.md"
+      ],
+      "docRoot": "modernization/target/",
+      "skills": [
+        "e2-target-architecture",
+        "e2-adr-writing"
+      ],
+      "minCitations": 15,
+      "minFiles": 5,
+      "checks": [
+        [
+          "node",
+          "scripts/re/e2-checks.mjs",
+          "architecture"
+        ]
+      ],
+      "producer": {
+        "agent": "architecture-agent",
+        "tools": [
+          "view",
+          "grep",
+          "glob",
+          "create",
+          "edit"
+        ],
+        "allow": [
+          "write(modernization/**)"
+        ],
+        "limits": {
+          "maxModelCalls": 120,
+          "timeoutSec": 900,
+          "maxCostUsd": 3
+        },
+        "prompt": "Run {runId}. Inputs are E1's approved package under modernization/ (scan, analyse, specify, document, gates) and the human inputs in modernization/target/inputs/. Nothing is re-derived and nothing is invented: every claim is a Confirmed fact (cited to an E1 document or to path:L in backend/, frontend/ or dispatcher-mcp/), a Target intention, or an ASSUMPTION. You have no shell: the runner has already run the deterministic tools (modernization/target/module-scores-raw.md and .json), so read their output; the runner runs the citation, headings and coverage checks after you finish and sends you back if one fails. Read modernization/README.md and the skills named below by path first and follow them exactly. Write only under modernization/target/ (never under inputs/). Never write the word APPROVED as a status. You are the architecture-agent for Step 1 (Architect). Skills: e2-target-architecture, e2-adr-writing and re-evidence-discipline. Guidelines: if modernization/target/inputs/enterprise-guidelines.md exists treat it as binding; otherwise apply the five generic guardrails and tag every one as an ASSUMPTION. User preferences: modernization/target/inputs/user-preferences.md. Write modernization/target/target-architecture.md (nine sections), c4-target-state.md, adr-log.md, guardrails.md and user-preferences.md (a restated copy of the inputs with the conflicts you surfaced). Every NFR-nn and PII-nn id from modernization/scan must appear."
+      },
+      "validator": {
+        "agent": "design-validator",
+        "tools": [
+          "view",
+          "grep",
+          "glob"
+        ],
+        "limits": {
+          "maxModelCalls": 80,
+          "timeoutSec": 600,
+          "maxCostUsd": 2
+        },
+        "prompt": "Run {runId}. Inputs are E1's approved package under modernization/ (scan, analyse, specify, document, gates) and the human inputs in modernization/target/inputs/. Nothing is re-derived and nothing is invented: every claim is a Confirmed fact (cited to an E1 document or to path:L in backend/, frontend/ or dispatcher-mcp/), a Target intention, or an ASSUMPTION. You have no shell: the runner has already run the deterministic tools (modernization/target/module-scores-raw.md and .json), so read their output; the runner runs the citation, headings and coverage checks after you finish and sends you back if one fails. Read modernization/README.md and the skills named below by path first and follow them exactly. Write only under modernization/target/ (never under inputs/). Never write the word APPROVED as a status. You are the design-validator. Skills: re-evidence-discipline, e2-target-architecture and e2-adr-writing. Re-open the cited E1 documents and source lines. Expect round one to be rejected if any NFR budget carries an invented number. Do not edit anything. End your reply with the single RESULT line defined in modernization/README.md (dimensions requirement-coverage, constraint-realism, internal-consistency, traceability, clarity)."
+      },
+      "limits": {
+        "maxAttempts": 1,
+        "timeoutSec": 3600,
+        "maxTokens": 6000000,
+        "maxCostUsd": 10
+      }
+    },
+    "target-approval": {
+      "type": "approval",
+      "phase": "target",
+      "artifact": "the target architecture, C4 views and ADR log",
+      "approves": [
+        "modernization/target/target-architecture.md",
+        "modernization/target/c4-target-state.md",
+        "modernization/target/adr-log.md"
+      ],
+      "covers": "the architect's gate for the target design",
+      "limits": {
+        "maxAttempts": 1
+      }
+    },
+    "target-record": {
+      "type": "gate-record",
+      "phase": "target",
+      "approval": "target-approval",
+      "file": "modernization/gates/target-gate.md",
+      "title": "Architect's gate (target design)",
+      "limits": {
+        "maxAttempts": 1
+      }
+    },
+    "plan": {
+      "type": "agent",
+      "agent": "modernization-planner",
+      "cwd": "workdir",
+      "tools": [
+        "view",
+        "grep",
+        "glob",
+        "create",
+        "edit"
+      ],
+      "allow": [
+        "write(modernization/**)"
+      ],
+      "phase": "target",
+      "validate": "re-artifacts",
+      "artifacts": [
+        "modernization/target/complexity-routing-table.md",
+        "modernization/target/modernization-plan.md",
+        "modernization/target/task-backlog.md",
+        "modernization/target/risk-register.md",
+        "modernization/target/token-spend-forecast.md"
+      ],
+      "docRoot": "modernization/target/",
+      "skills": [
+        "e2-complexity-routing"
+      ],
+      "minFiles": 5,
+      "minCitations": 5,
+      "checks": [
+        [
+          "node",
+          "scripts/re/e2-checks.mjs",
+          "plan"
+        ]
+      ],
+      "limits": {
+        "maxAttempts": 2,
+        "timeoutSec": 900,
+        "maxTokens": 2000000,
+        "maxModelCalls": 120,
+        "maxCostUsd": 3
+      ,
+        "maxAiCredits": 150},
+      "prompt": "Run {runId}. Inputs are E1's approved package under modernization/ (scan, analyse, specify, document, gates) and the human inputs in modernization/target/inputs/. Nothing is re-derived and nothing is invented: every claim is a Confirmed fact (cited to an E1 document or to path:L in backend/, frontend/ or dispatcher-mcp/), a Target intention, or an ASSUMPTION. You have no shell: the runner has already run the deterministic tools (modernization/target/module-scores-raw.md and .json), so read their output; the runner runs the citation, headings and coverage checks after you finish and sends you back if one fails. Read modernization/README.md and the skills named below by path first and follow them exactly. Write only under modernization/target/ (never under inputs/). Never write the word APPROVED as a status. You are the modernization-planner for Step 2 (Plan). Skills: e2-complexity-routing and re-evidence-discipline. The target architecture is approved and is cited, never reopened. Route every module in modernization/target/module-scores-raw.md exactly once; fill framework-gap and NFR-criticality yourself from target-architecture sections 4 and 6; publish the reasoning for every mode. Write complexity-routing-table.md, modernization-plan.md, task-backlog.md, risk-register.md and token-spend-forecast.md in modernization/target/."
+    },
+    "stories": {
+      "type": "agent",
+      "agent": "feature-test-agent",
+      "cwd": "workdir",
+      "tools": [
+        "view",
+        "grep",
+        "glob",
+        "create",
+        "edit"
+      ],
+      "allow": [
+        "write(modernization/**)"
+      ],
+      "phase": "target",
+      "validate": "re-artifacts",
+      "artifacts": [
+        "modernization/target/feature-stories.md",
+        "modernization/target/lld-specs/*.md",
+        "modernization/target/behavioral-test-scenarios/*.md",
+        "modernization/target/target-test-strategy.md",
+        "modernization/target/ac-coverage-check.md",
+        "modernization/target/traceability-note.md"
+      ],
+      "docRoot": "modernization/target/",
+      "skills": [
+        "e2-stories-lld-tests"
+      ],
+      "minFiles": 6,
+      "minCitations": 5,
+      "checks": [
+        [
+          "node",
+          "scripts/re/e2-checks.mjs",
+          "stories"
+        ]
+      ],
+      "limits": {
+        "maxAttempts": 2,
+        "timeoutSec": 1200,
+        "maxTokens": 3000000,
+        "maxModelCalls": 160,
+        "maxCostUsd": 4
+      ,
+        "maxAiCredits": 150},
+      "prompt": "Run {runId}. Inputs are E1's approved package under modernization/ (scan, analyse, specify, document, gates) and the human inputs in modernization/target/inputs/. Nothing is re-derived and nothing is invented: every claim is a Confirmed fact (cited to an E1 document or to path:L in backend/, frontend/ or dispatcher-mcp/), a Target intention, or an ASSUMPTION. You have no shell: the runner has already run the deterministic tools (modernization/target/module-scores-raw.md and .json), so read their output; the runner runs the citation, headings and coverage checks after you finish and sends you back if one fails. Read modernization/README.md and the skills named below by path first and follow them exactly. Write only under modernization/target/ (never under inputs/). Never write the word APPROVED as a status. You are the feature-test-agent for Step 3 (Stories, LLD and test design). Skills: e2-stories-lld-tests and re-evidence-discipline. Reuse E1's AC ids verbatim; prefix target-only ones T-AC-. Write feature-stories.md, lld-specs/<module-slug>.md (one per routed module that is not excluded), behavioral-test-scenarios/<capability>.md (one file per capability), target-test-strategy.md, ac-coverage-check.md and traceability-note.md in modernization/target/."
+    },
+    "target-citations": {
+      "type": "tools",
+      "phase": "target",
+      "commands": [
+        [
+          "node",
+          "scripts/re/cite-check.mjs",
+          "modernization/target"
+        ]
+      ],
+      "limits": {
+        "maxAttempts": 1,
+        "timeoutSec": 120
+      }
+    },
+    "publish-re": {
+      "type": "publish",
+      "kind": "reverse-engineering",
+      "limits": { "maxAttempts": 2, "timeoutSec": 300 }
+    },
+    "publish-e2": {
+      "type": "publish",
+      "kind": "target-design",
+      "limits": { "maxAttempts": 2, "timeoutSec": 300 }
     }
   },
   "pipelines": {
@@ -139,6 +843,18 @@
     "implementer-exercise": {
       "description": "C homework: run the isolated implementer agent natively in a worktree and audit its output automatically.",
       "stages": ["preflight-exercise", "worktree", "implement-exercise"]
+    },
+    "reverse-engineer": {
+      "description": "Module E1: recover the spec from the frozen legacy checkpoint in four gated phases (scan, analyse, specify, document) with two human sign-offs.",
+      "defaultIntent": "Reverse engineer the frozen ServiceForge legacy checkpoint (legacy-frozen-v1)",
+      "runLimits": { "maxWallClockSec": 10800, "maxTotalTokens": 20000000, "maxAiCredits": 2000, "maxCostUsd": 30 },
+      "stages": ["preflight-re", "worktree", "scan-tools", "scan-docs", "analyse-tools", "analyse", "specify", "scope-approval", "scope-record", "test-tools", "c4-as-is", "test-baseline", "lock", "citations", "architecture-approval", "architecture-record", "lock-verify", "publish-re"]
+    },
+    "target-design": {
+      "description": "Module E2: design the target from E1's approved package (architecture + ADRs, plan, stories) with a prerequisite gate and one architect gate.",
+      "defaultIntent": "Design the target architecture, plan and backlog for ServiceForge from the approved E1 package",
+      "runLimits": { "maxWallClockSec": 10800, "maxTotalTokens": 20000000, "maxAiCredits": 2000, "maxCostUsd": 30 },
+      "stages": ["preflight-e2", "worktree", "prerequisites", "target-tools", "architecture", "target-approval", "target-record", "plan", "stories", "target-citations", "publish-e2"]
     }
   }
 }
