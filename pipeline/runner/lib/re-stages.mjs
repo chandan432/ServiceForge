@@ -94,6 +94,12 @@ export function requiredHeadings(cwd, skills, docName) {
 export async function checkArtifacts({ stage, cwd, context, stageDir, run = runCommand }) {
   const errors = [];
   const files = [];
+  const extras = [];
+  for (const pattern of stage.extras ?? []) {
+    const found = expand(cwd, fill(pattern, context));
+    if (!found.length) errors.push(`missing ${fill(pattern, context)}`);
+    extras.push(...found);
+  }
   for (const pattern of stage.artifacts ?? []) {
     const found = expand(cwd, fill(pattern, context));
     if (!found.length) errors.push(`missing ${fill(pattern, context)}${pattern.includes("*") ? " (no file matches)" : ""}`);
@@ -106,12 +112,20 @@ export async function checkArtifacts({ stage, cwd, context, stageDir, run = runC
     const doc = file.slice((stage.docRoot ?? "").length);
     const headings = requiredHeadings(cwd, stage.skills ?? [], doc);
     if (headings === null && stage.skills?.length) errors.push(`${file}: no 'Required headings (${doc})' block in the skills ${stage.skills.join(", ")}; the output contract is undefined for this file`);
-    for (const heading of headings ?? []) if (!text.split("\n").some(line => line.trim().startsWith(heading))) errors.push(`${file} lacks the required heading '${heading}'`);
+    const lines = text.split("\n").map(line => line.trim());
+    for (const heading of headings ?? []) {
+      // A heading with a <placeholder> means "a heading that starts with this prefix"; the template line itself is an error.
+      const placeholder = heading.includes("<") && heading.includes(">");
+      const prefix = placeholder ? heading.slice(0, heading.indexOf("<")).trimEnd() : heading;
+      if (!lines.some(line => line.startsWith(prefix) && (!placeholder || line !== heading))) errors.push(`${file} lacks the required heading '${placeholder ? `${prefix} <real title>` : heading}'`);
+      if (placeholder && lines.includes(heading)) errors.push(`${file} still contains the template placeholder heading '${heading}'; replace it with a real heading`);
+    }
     if (/Status:\s*APPROVED/i.test(text)) errors.push(`${file} contains 'Status: APPROVED'; only the runner may record an approval`);
   }
+  for (const file of extras) if (!readFileSync(join(cwd, file), "utf8").trim()) errors.push(`${file} is empty`);
   let citations = 0;
-  if (files.length && stage.citations !== false) {
-    const cite = await run(process.execPath, ["scripts/re/cite-check.mjs", ...files, "--json", "--invalid-only"], { cwd, timeoutMs: 60000 });
+  if ([...files, ...extras].length && stage.citations !== false) {
+    const cite = await run(process.execPath, ["scripts/re/cite-check.mjs", ...files, ...extras, "--json", "--invalid-only"], { cwd, timeoutMs: 60000 });
     try {
       const report = JSON.parse(cite.tail.slice(cite.tail.indexOf("{")));
       citations = report.citations;
@@ -126,7 +140,7 @@ export async function checkArtifacts({ stage, cwd, context, stageDir, run = runC
     reports.push(`$ ${command.join(" ")} (exit ${result.code})\n${result.tail.trim().split("\n").slice(-25).join("\n")}`);
     if (result.code !== 0) errors.push(`check '${command.join(" ")}' failed: ${result.tail.trim().split("\n").slice(-6).join(" | ")}`);
   }
-  return { ok: !errors.length, errors, files, citations, reports };
+  return { ok: !errors.length, errors, files: [...files, ...extras], citations, reports };
 }
 
 // ---------------------------------------------------------------- status.md: the only state an orchestrator needs to resume
@@ -183,8 +197,13 @@ export function makeReStages(implementations, helpers) {
         const scope = await helpers.outsideScope(cwd, stage.scope ?? ["modernization/"]);
         if (scope.length) mechanical.errors.push(`files changed outside this stage's scope: ${scope.join(", ")} - revert them`);
         if (!mechanical.ok || scope.length) {
+          const repeated = history.at(-1)?.mechanical === false && JSON.stringify(history.at(-1).problems) === JSON.stringify(mechanical.errors);
           history.push({ round, mechanical: false, problems: mechanical.errors });
           saveHistory();
+          if (repeated) {
+            helpers.status(cwd, stage, { step: stageId, iteration: round, event: "escalated" });
+            throw new StageError("gate", `${stageId}: the same mechanical failure repeated in rounds ${round - 1} and ${round}, so the agent cannot fix it; the output contract may be unsatisfiable. Problems: ${mechanical.errors.join(" | ").slice(0, 500)}`, { usage });
+          }
           revision = `Mechanical checks failed before any validator ran (fix exactly these):\n${mechanical.errors.map(item => `- ${item}`).join("\n")}`;
           helpers.status(cwd, stage, { step: stageId, iteration: round, event: "revised" });
           continue;

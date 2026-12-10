@@ -215,3 +215,29 @@ test("an approval stage names the artifact it is waiting for (the design gate no
   await assert.rejects(implementations.approval({ stage: { artifact: "{designPath}" }, stageId: "design-approval", context: { designPath: "pipeline/design/feature-9-design.md", specPath: "pipeline/features/feature-9-x.md", approvals: [] } }),
     error => error.kind === "approval" && /pipeline\/design\/feature-9-design\.md/.test(error.message) && !/features/.test(error.message));
 });
+
+test("a <placeholder> in a required heading means a real heading with that prefix; the template line itself is an error", async t => {
+  const dir = workspace(t);
+  writeFileSync(join(dir, ".claude/skills/stub/SKILL.md"), "---\nname: stub\n---\n\n```\nRequired headings (adr.md)\n# ADR log\n## ADR-001: <title that names the decision>\n```\n");
+  const stage = { artifacts: ["modernization/x/adr.md"], docRoot: "modernization/x/", skills: ["stub"], citations: false };
+  write(join(dir, "modernization/x/adr.md"), "# ADR log\n## ADR-001: <title that names the decision>\n");
+  assert.ok((await checkArtifacts({ stage, cwd: dir, context: {} })).errors.some(error => /still contains the template placeholder heading/.test(error)));
+  write(join(dir, "modernization/x/adr.md"), "# ADR log\n## ADR-001: Keep one deployable\n");
+  assert.equal((await checkArtifacts({ stage, cwd: dir, context: {} })).ok, true);
+  write(join(dir, "modernization/x/adr.md"), "# ADR log\nnothing\n");
+  assert.ok((await checkArtifacts({ stage, cwd: dir, context: {} })).errors.some(error => /lacks the required heading '## ADR-001: <real title>'/.test(error)));
+});
+
+test("supporting documents (extras) need to exist and cite correctly but have no heading contract; the same unfixable failure twice escalates at once", async t => {
+  const dir = workspace(t);
+  write(join(dir, "modernization/x/doc.md"), "# Doc\n## Scope\nx\n## Findings\ny\n");
+  write(join(dir, "modernization/x/notes.md"), "free text\n");
+  const stage = { artifacts: ["modernization/x/doc.md"], extras: ["modernization/x/notes.md", "modernization/x/missing.md"], docRoot: "modernization/x/", skills: ["stub"], citations: false };
+  const check = await checkArtifacts({ stage, cwd: dir, context: {} });
+  assert.deepEqual(check.errors, ["missing modernization/x/missing.md"]);
+  assert.ok(check.files.includes("modernization/x/notes.md"));
+  standIn(dir, [verdict(dims(98))]);
+  await assert.rejects(run(dir, loopStage({ rounds: 5, artifacts: ["modernization/x/doc.md", "modernization/x/never-written.md"] })),
+    error => error.kind === "gate" && /same mechanical failure repeated in rounds 1 and 2/.test(error.message));
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "fake-state.json"), "utf8")), { prod: 2, val: 0 }, "stopped after two producer rounds, not five, and no validator ran");
+});

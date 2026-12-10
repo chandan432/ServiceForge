@@ -630,10 +630,9 @@
       "artifacts": [
         "modernization/target/target-architecture.md",
         "modernization/target/c4-target-state.md",
-        "modernization/target/adr-log.md",
-        "modernization/target/guardrails.md",
-        "modernization/target/user-preferences.md"
+        "modernization/target/adr-log.md"
       ],
+      "extras": ["modernization/target/guardrails.md", "modernization/target/user-preferences.md"],
       "docRoot": "modernization/target/",
       "skills": [
         "e2-target-architecture",
