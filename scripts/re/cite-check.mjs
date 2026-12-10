@@ -9,6 +9,7 @@ import { exists, lineCount, readText } from "./lib/snapshot.mjs";
 const args = process.argv.slice(2);
 const flag = (name, fallback) => { const i = args.indexOf(name); if (i < 0) return fallback; const v = args[i + 1]; args.splice(i, 2); return v; };
 const out = flag("--out", ""); const sample = Number(flag("--sample", 0)); let seed = Number(flag("--seed", 1)); const json = args.includes("--json"); if (json) args.splice(args.indexOf("--json"), 1);
+const compact = args.includes("--invalid-only"); if (compact) args.splice(args.indexOf("--invalid-only"), 1);
 const rand = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
 
 const CITE = /`?((?:backend|frontend|dispatcher-mcp)\/[\w./@-]+\.[A-Za-z]+(?:::\w+)?):(?:L)?(\d+)(?:-L?(\d+))?`?/g;
@@ -30,7 +31,7 @@ for (const doc of docs) {
   });
 }
 const bad = results.filter(r => r.status !== "ok");
-if (json) console.log(JSON.stringify({ citations: results.length, invalid: bad.length, needsEvidence, notFound, results }, null, 1));
+if (json) console.log(JSON.stringify({ citations: results.length, invalid: bad.length, needsEvidence, notFound, results: compact ? bad : results }));
 else {
   console.log(`cite-check: ${results.length} citation(s) in ${docs.length} document(s); ${bad.length} invalid; ${needsEvidence} NEEDS-EVIDENCE marker(s); ${notFound} 'Not found in source code' statement(s)`);
   for (const r of bad) console.log(`  INVALID ${r.status} ${r.doc}:${r.docLine} cites ${r.file}:${r.start}-${r.end} (${r.detail})`);

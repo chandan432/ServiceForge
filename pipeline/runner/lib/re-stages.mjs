@@ -111,7 +111,7 @@ export async function checkArtifacts({ stage, cwd, context, stageDir, run = runC
   }
   let citations = 0;
   if (files.length && stage.citations !== false) {
-    const cite = await run(process.execPath, ["scripts/re/cite-check.mjs", ...files, "--json"], { cwd, timeoutMs: 60000 });
+    const cite = await run(process.execPath, ["scripts/re/cite-check.mjs", ...files, "--json", "--invalid-only"], { cwd, timeoutMs: 60000 });
     try {
       const report = JSON.parse(cite.tail.slice(cite.tail.indexOf("{")));
       citations = report.citations;
