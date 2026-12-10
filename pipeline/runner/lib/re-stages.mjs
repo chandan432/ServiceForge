@@ -105,7 +105,7 @@ export async function checkArtifacts({ stage, cwd, context, stageDir, run = runC
     if (!found.length) errors.push(`missing ${fill(pattern, context)}${pattern.includes("*") ? " (no file matches)" : ""}`);
     files.push(...found);
   }
-  if (stage.minFiles && files.length < stage.minFiles) errors.push(`expected at least ${stage.minFiles} files, found ${files.length}`);
+  if (stage.minFiles && files.length + extras.length < stage.minFiles) errors.push(`expected at least ${stage.minFiles} files, found ${files.length}`);
   for (const file of files) {
     const text = readFileSync(join(cwd, file), "utf8");
     if (!text.trim()) { errors.push(`${file} is empty`); continue; }

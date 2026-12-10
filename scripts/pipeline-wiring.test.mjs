@@ -328,3 +328,26 @@ test("the frozen checkpoint tag exists and the deterministic tools read from it,
     assert.ok(!/readFileSync\([^)]*(backend|frontend|dispatcher-mcp)\//.test(read(`scripts/re/${tool}.mjs`)), `${tool}.mjs must not read subject files from the working tree`);
   }
 });
+
+test("every modernization stage's file requirements can actually be met, so a pipeline never loops on an unsatisfiable contract", () => {
+  const config = JSON.parse(read("pipeline/runner/pipeline.config.json"));
+  for (const [id, stage] of Object.entries(config.stages)) {
+    if (!stage.artifacts) continue;
+    const literal = stage.artifacts.filter(path => !path.includes("*")).length + (stage.extras ?? []).length;
+    const hasGlob = stage.artifacts.some(path => path.includes("*"));
+    if (stage.minFiles && !hasGlob) assert.ok(literal >= stage.minFiles, `${id}: minFiles ${stage.minFiles} exceeds the ${literal} files its contract names`);
+    // Every main artifact needs a 'Required headings' block in a listed skill, unless it is declared an extra.
+    for (const path of stage.artifacts) {
+      const doc = path.slice((stage.docRoot ?? "").length);
+      const found = (stage.skills ?? []).some(skill => {
+        const text = read(`.claude/skills/${skill}/SKILL.md`);
+        return [...text.matchAll(/```\s*\nRequired headings \(([^)]*)\)/g)].some(m => {
+          const name = m[1].split(",")[0].trim();
+          return /^(every section|each scenario file|each lld-spec)/.test(name) ? /(0[0-9]-|\*)/.test(doc) || doc.includes("lld-specs") || doc.includes("scenarios")
+            : new RegExp(`^${name.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/<[^>]+>/g, "[^/]+").replace(/\*/g, ".*")}$`).test(doc) || name === doc.split("/").at(-1);
+        });
+      });
+      if (stage.skills?.length) assert.ok(found, `${id}: no 'Required headings' block covers ${path}; declare it in 'extras' or add the block to a skill`);
+    }
+  }
+});
