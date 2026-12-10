@@ -17,6 +17,19 @@ This folder is the output of the reverse-engineering and target-design pipelines
 5. **No agent may write `APPROVED`.** Gate records are written `PENDING`; only a person (through the runner's `--approve`) flips them.
 6. **Locked means locked.** `scan/nfr-baseline.md`, `scan/compliance-map.md` and `document/test-baseline/regression-baseline.md` carry `Status: locked`; the runner records their SHA-256 in `gates/locks.json` and fails any later stage that changes one.
 
+## Two ways to run it
+
+| | Code runner | Interactive (orchestrator agent) |
+|---|---|---|
+| Start | `node pipeline/runner/run.mjs --pipeline reverse-engineer\|target-design --host claude` | invoke `re-orchestrator` (E1) or `target-orchestrator` (E2) |
+| Who sequences stages | code | the orchestrator agent, following the skill `re-orchestration` |
+| Gate arithmetic, headings, citations, locks, prerequisites | `scripts/re/lib/core.mjs` | the same `core.mjs`, through `scripts/re/gate.mjs`, `check-artifacts.mjs`, `lock.mjs`, `prerequisites.mjs` |
+| Human sign-off | `run.mjs --resume <id> --approve <stage> --approved-by "Name"` | `node scripts/re/approve.mjs --stage <stage> --by "Name"` in your own terminal (refuses without one; agents are denied it) |
+| Resume | `--resume <id>` | `node scripts/re/status.mjs resume --pipeline <name>`, with disk evidence over log lines |
+| Time, token, cost and tool limits | enforced | **not enforced**: the orchestrator is told to respect them |
+
+Both paths give the same decision on the same input, because they call the same code. The runner is the stronger guarantee; the interactive path is for working step by step in a chat.
+
 ## Tools (Step 0), all in `scripts/re/`, all reading the tag, none using an LLM
 
 | Command | Writes | Used by |
@@ -29,6 +42,10 @@ This folder is the output of the reverse-engineering and target-design pipelines
 | `node scripts/re/coverage-map.mjs` | `analyse/coverage-map-raw.{md,json}` | analysis, test agents |
 | `node scripts/re/graph-query.mjs stats\|node\|neighbours\|callers\|path\|god-nodes\|coupling` | stdout | any agent with a shell |
 | `node scripts/re/cite-check.mjs <md ...> [--sample N] [--json]` | stdout, exit 1 on an invalid citation | runner and validators' input |
+| `node scripts/re/gate.mjs --rubric e1\|e2 --report -` | stdout and exit code (0 approved, 10 revise, 11 human, 12 stagnant, 13 exhausted) | orchestrator, after a validator |
+| `node scripts/re/check-artifacts.mjs --stage <id>` | stdout, exit 1 on any problem | orchestrator, after a producer |
+| `node scripts/re/lock.mjs record\|verify`, `prerequisites.mjs`, `status.mjs append\|resume`, `stage-info.mjs` | stdout | orchestrator |
+| `node scripts/re/approve.mjs --stage <id> --by "Name"` | `gates/approvals/<id>.json` and the gate record | **a person only**, at an interactive terminal |
 | `node scripts/re/baseline.mjs` | `document/test-baseline/regression-baseline-raw.{md,json}` | test agent |
 
 ## Artifacts by phase (E1)

@@ -43,7 +43,7 @@ Cross-cutting controls:
 
 The forward pipeline above ends at the frozen checkpoint (git tag `legacy-frozen-v1`). Two further pipelines on the same runner recover the spec from that code and design the target:
 `reverse-engineer` (scan, analyse, specify, document; two human gates; locked NFR, compliance and regression baselines) and `target-design` (prerequisite gate, architecture + ADRs, plan, stories).
-Deterministic tools (no LLM) are in [scripts/re/](../scripts/re/); the contract and artifact map are in [modernization/README.md](../modernization/README.md).
+Each pipeline can also be driven step by step through the `re-orchestrator` and `target-orchestrator` agents; both paths call the same gate code. Deterministic tools (no LLM) are in [scripts/re/](../scripts/re/); the contract and artifact map are in [modernization/README.md](../modernization/README.md).
 Every claim carries a `path:line` citation that a tool checks against the frozen tag; the validator's score is recomputed by the runner.
 
 ### Automated runner

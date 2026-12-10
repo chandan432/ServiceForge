@@ -44,7 +44,7 @@ jobs:
       - name: Test pre-write secrets hook
         run: node --test .github/hooks/secrets-scan.test.mjs
       - name: Test pipeline runner guardrails and recovery
-        run: node --test pipeline/runner/test/runner.test.mjs pipeline/runner/test/hosts.test.mjs pipeline/runner/test/stages.test.mjs pipeline/runner/test/attestation.test.mjs pipeline/runner/test/evidence.test.mjs pipeline/runner/test/publish.test.mjs pipeline/runner/test/re-stages.test.mjs
+        run: node --test pipeline/runner/test/runner.test.mjs pipeline/runner/test/hosts.test.mjs pipeline/runner/test/stages.test.mjs pipeline/runner/test/attestation.test.mjs pipeline/runner/test/evidence.test.mjs pipeline/runner/test/publish.test.mjs pipeline/runner/test/re-stages.test.mjs pipeline/runner/test/re-cli.test.mjs
       - name: Test memory pipeline (no embedding model needed)
         run: |
           pip install tiktoken==0.7.0

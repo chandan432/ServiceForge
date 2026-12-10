@@ -167,7 +167,7 @@ test("checkArtifacts: citations are verified against the frozen tag, and an appr
   write(join(dir, "modernization/x/doc.md"), "# D\n## Scope\nsee `backend/src/main/java/com/serviceforge/service/ReservationService.java:30-40` ok\n## Findings\nStatus: APPROVED\n");
   let check = await checkArtifacts({ stage, cwd: dir, context: {} });
   assert.equal(check.citations, 1);
-  assert.ok(check.errors.some(error => /only the runner may record an approval/.test(error)));
+  assert.ok(check.errors.some(error => /only a person may record an approval/.test(error)));
   write(join(dir, "modernization/x/doc.md"), "# D\n## Scope\nsee `backend/src/main/java/com/serviceforge/service/ReservationService.java:9000-9001` and `backend/src/main/Nope.java:3`\n## Findings\nx\n");
   check = await checkArtifacts({ stage, cwd: dir, context: {} });
   assert.equal(check.errors.filter(error => /invalid citation/.test(error)).length, 2, check.errors.join(" | "));

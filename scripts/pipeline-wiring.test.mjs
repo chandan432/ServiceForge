@@ -145,7 +145,7 @@ test("runner config: every pipeline stage exists, has limits, and agent stages n
 test("CI runs the pipeline controls and every test suite", () => {
   const workflow = read(".github/workflows/feature2-validation.yml");
   for (const command of ["scripts/pipeline-wiring.test.mjs", ".github/hooks/secrets-scan.test.mjs", "pipeline/runner/test/runner.test.mjs", "pipeline/runner/test/hosts.test.mjs", "pipeline/runner/test/stages.test.mjs",
-    "pipeline/runner/test/attestation.test.mjs", "pipeline/runner/test/evidence.test.mjs", "pipeline/runner/test/publish.test.mjs", "pipeline/runner/test/re-stages.test.mjs",
+    "pipeline/runner/test/attestation.test.mjs", "pipeline/runner/test/evidence.test.mjs", "pipeline/runner/test/publish.test.mjs", "pipeline/runner/test/re-stages.test.mjs", "pipeline/runner/test/re-cli.test.mjs",
     "memory_pipeline.test_pipeline", "./mvnw -B test", "dispatcher-mcp/test/feature-4.test.mjs"]) {
     assert.ok(workflow.includes(command), `workflow does not run ${command}`);
   }
