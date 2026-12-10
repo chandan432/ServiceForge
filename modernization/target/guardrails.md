@@ -1,0 +1,13 @@
+# Guardrails
+
+Status: **GENERIC GUARDRAILS, ALL ASSUMPTION.** No enterprise guideline was supplied (`modernization/target/inputs/` holds only `user-preferences.md`; `enterprise-guidelines.md` does not exist). These five guardrails are the architecture agent's defaults, not an organisational standard. Every one is tagged `ASSUMPTION` and none of them is a claim about the contents of a guideline. If the organisation supplies guidelines, they replace this file and the design is re-checked section by section.
+
+| ID | Guardrail | Tag | Check applied to the design | Where checked |
+|---|---|---|---|---|
+| G-1 | Layering: controller, then service, then data; DTOs and model are leaves | ASSUMPTION (mirrors the legacy layering, `modernization/analyse/code-graph.md`, "Modules and coupling") | `JobController`, `TechnicianController`, `ReservationController` call services only; services reach state only through `MockDataStore`; an architecture test enforces it | §4, ADR-001 |
+| G-2 | Dependency direction: no upward or cyclic dependency; the two clients depend on the REST contract only, never on backend code | ASSUMPTION | `Frontend SPA` and `Dispatcher MCP Server` talk HTTP/JSON to `Backend API`; the legacy `ReservationService` reads `Job` directly instead of asking Scheduling (`modernization/analyse/context-map.md`, leak 3; `backend/src/main/java/com/serviceforge/service/ReservationService.java:295`), so the target routes that read through one Scheduling-facing method | §3, §4, ADR-001 |
+| G-3 | Secrets: no secret in source or in logs; configuration from the environment; PII never logged | ASSUMPTION | Secrets scan found 0 (regex fallback only); configuration properties are environment-overridable; a log-capture test proves `customerName` is absent from logs | §5, §7, ADR-010, ADR-011 |
+| G-4 | Observability: structured logs with a correlation id, a liveness endpoint, no PII in telemetry | ASSUMPTION | Legacy has none (`modernization/scan/nfr-baseline.md`, NFR-15); added as additive new scope | §5, ADR-011 |
+| G-5 | Versioning: semantic version per container; the REST contract is frozen at legacy shape; breaking change needs a superseding ADR | ASSUMPTION | `/api` paths unchanged (UP-05); container versions start from the legacy values (`backend/pom.xml:14-16`, `dispatcher-mcp/src/index.ts:10`) | §5, ADR-013 |
+
+Conflict rule used (`e2-target-architecture` skill): a hard organisational rule beats a preference; a soft default yields to a preference. All five are soft defaults, so where one meets UP-05 the preference wins and the gap is surfaced in `target-architecture.md` §8 (C-1, C-2).

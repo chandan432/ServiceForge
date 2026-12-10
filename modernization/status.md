@@ -21,3 +21,36 @@ Machine-parseable, append-only. See modernization/README.md.
 - 2026-12-10T06:59:51.797Z | phase=document | step=architecture-approval | iteration=0 | event=produced
 - 2026-12-10T06:59:51.798Z | phase=document | step=architecture-record | iteration=0 | event=produced
 - 2026-12-10T06:59:51.799Z | phase=document | step=lock-verify | iteration=0 | event=produced
+- 2026-12-10T11:39:26.370Z | phase=target | step=prerequisites | iteration=0 | event=produced
+- 2026-12-10T11:39:27.892Z | phase=target | step=target-tools | iteration=0 | event=produced
+- 2026-12-10T11:50:00.000Z | phase=target | step=user-preferences | iteration=1 | event=produced
+- 2026-12-10T11:50:01.000Z | phase=target | step=guardrails | iteration=1 | event=produced
+- 2026-12-10T11:50:02.000Z | phase=target | step=target-architecture | iteration=1 | event=produced
+- 2026-12-10T11:50:03.000Z | phase=target | step=c4-target-state | iteration=1 | event=produced
+- 2026-12-10T11:50:04.000Z | phase=target | step=adr-log | iteration=1 | event=produced
+- 2026-12-10T11:43:58.959Z | phase=target | step=architecture | iteration=1 | event=revised
+- 2026-12-10T11:44:57.492Z | phase=target | step=architecture | iteration=2 | event=revised
+- 2026-12-10T11:45:19.940Z | phase=target | step=architecture | iteration=3 | event=revised
+- 2026-12-10T11:45:47.114Z | phase=target | step=architecture | iteration=4 | event=revised
+- 2026-12-10T11:46:09.323Z | phase=target | step=architecture | iteration=5 | event=revised
+- 2026-12-10T11:46:09.323Z | phase=target | step=architecture | iteration=5 | event=escalated
+- 2026-12-10T12:10:00.000Z | phase=target | step=user-preferences | iteration=1 | event=produced
+- 2026-12-10T12:10:01.000Z | phase=target | step=guardrails | iteration=1 | event=produced
+- 2026-12-10T12:10:02.000Z | phase=target | step=target-architecture | iteration=1 | event=produced
+- 2026-12-10T12:10:03.000Z | phase=target | step=c4-target-state | iteration=1 | event=produced
+- 2026-12-10T12:10:04.000Z | phase=target | step=adr-log | iteration=1 | event=produced
+- 2026-12-10T11:51:12.982Z | phase=target | step=architecture | iteration=1 | event=revised
+- 2026-12-10T11:52:45.246Z | phase=target | step=architecture | iteration=2 | event=revised
+- 2026-12-10T12:05:35.214Z | phase=target | step=architecture | iteration=3 | event=escalated
+- 2026-12-10T12:59:50.986Z | phase=target | step=architecture | iteration=1 | event=produced
+- 2026-12-10T13:00:26.215Z | phase=target | step=architecture | iteration=1 | event=validated | score=87
+- 2026-12-10T13:03:04.523Z | phase=target | step=architecture | iteration=2 | event=validated | score=86.4
+- 2026-12-10T13:06:06.051Z | phase=target | step=architecture | iteration=3 | event=validated | score=87.2
+- 2026-12-10T13:06:06.055Z | phase=target | step=target-approval | iteration=0 | event=gate-pending
+- 2026-12-10T13:08:31.614Z | phase=target | step=target-approval | iteration=0 | event=produced
+- 2026-12-10T13:08:31.615Z | phase=target | step=target-record | iteration=0 | event=produced
+- 2026-12-10T13:20:00.000Z | phase=target | step=plan | iteration=1 | event=produced
+- 2026-12-10T13:12:01.027Z | phase=target | step=plan | iteration=0 | event=produced
+- 2026-12-10T13:40:00.000Z | phase=target | step=stories | iteration=1 | event=produced
+- 2026-12-10T13:23:49.548Z | phase=target | step=stories | iteration=0 | event=produced
+- 2026-12-10T13:23:57.420Z | phase=target | step=target-citations | iteration=0 | event=produced
