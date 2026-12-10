@@ -1,0 +1,212 @@
+{
+  "ref": "legacy-frozen-v1",
+  "rows": [
+    {
+      "ecosystem": "Maven",
+      "manifest": "backend/pom.xml",
+      "name": "org.springframework.boot:spring-boot-starter-parent",
+      "declared": "3.2.5",
+      "resolved": "3.2.5",
+      "scope": "parent",
+      "line": 9
+    },
+    {
+      "ecosystem": "Maven",
+      "manifest": "backend/pom.xml",
+      "name": "org.springframework.boot:spring-boot-starter-web",
+      "declared": "managed by parent BOM",
+      "resolved": "not resolved offline (managed by parent BOM)",
+      "scope": "compile",
+      "line": 27
+    },
+    {
+      "ecosystem": "Maven",
+      "manifest": "backend/pom.xml",
+      "name": "org.springframework.boot:spring-boot-starter-validation",
+      "declared": "managed by parent BOM",
+      "resolved": "not resolved offline (managed by parent BOM)",
+      "scope": "compile",
+      "line": 31
+    },
+    {
+      "ecosystem": "Maven",
+      "manifest": "backend/pom.xml",
+      "name": "org.springframework.boot:spring-boot-starter-test",
+      "declared": "managed by parent BOM",
+      "resolved": "not resolved offline (managed by parent BOM)",
+      "scope": "test",
+      "line": 35
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "frontend/package.json",
+      "name": "@angular/animations",
+      "declared": "^17.3.0",
+      "resolved": "17.3.12",
+      "scope": "runtime",
+      "line": 10
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "frontend/package.json",
+      "name": "@angular/common",
+      "declared": "^17.3.0",
+      "resolved": "17.3.12",
+      "scope": "runtime",
+      "line": 11
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "frontend/package.json",
+      "name": "@angular/compiler",
+      "declared": "^17.3.0",
+      "resolved": "17.3.12",
+      "scope": "runtime",
+      "line": 12
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "frontend/package.json",
+      "name": "@angular/core",
+      "declared": "^17.3.0",
+      "resolved": "17.3.12",
+      "scope": "runtime",
+      "line": 13
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "frontend/package.json",
+      "name": "@angular/forms",
+      "declared": "^17.3.0",
+      "resolved": "17.3.12",
+      "scope": "runtime",
+      "line": 14
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "frontend/package.json",
+      "name": "@angular/platform-browser",
+      "declared": "^17.3.0",
+      "resolved": "17.3.12",
+      "scope": "runtime",
+      "line": 15
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "frontend/package.json",
+      "name": "@angular/platform-browser-dynamic",
+      "declared": "^17.3.0",
+      "resolved": "17.3.12",
+      "scope": "runtime",
+      "line": 16
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "frontend/package.json",
+      "name": "@angular/router",
+      "declared": "^17.3.0",
+      "resolved": "17.3.12",
+      "scope": "runtime",
+      "line": 17
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "frontend/package.json",
+      "name": "rxjs",
+      "declared": "~7.8.0",
+      "resolved": "7.8.2",
+      "scope": "runtime",
+      "line": 18
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "frontend/package.json",
+      "name": "tslib",
+      "declared": "^2.3.0",
+      "resolved": "2.9.1",
+      "scope": "runtime",
+      "line": 19
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "frontend/package.json",
+      "name": "zone.js",
+      "declared": "~0.14.4",
+      "resolved": "0.14.10",
+      "scope": "runtime",
+      "line": 20
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "frontend/package.json",
+      "name": "@angular-devkit/build-angular",
+      "declared": "^17.3.0",
+      "resolved": "17.3.17",
+      "scope": "dev",
+      "line": 23
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "frontend/package.json",
+      "name": "@angular/cli",
+      "declared": "^17.3.0",
+      "resolved": "17.3.17",
+      "scope": "dev",
+      "line": 24
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "frontend/package.json",
+      "name": "@angular/compiler-cli",
+      "declared": "^17.3.0",
+      "resolved": "17.3.12",
+      "scope": "dev",
+      "line": 25
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "frontend/package.json",
+      "name": "typescript",
+      "declared": "~5.4.2",
+      "resolved": "5.4.5",
+      "scope": "dev",
+      "line": 26
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "dispatcher-mcp/package.json",
+      "name": "@modelcontextprotocol/sdk",
+      "declared": "^1.27.1",
+      "resolved": "1.32.2",
+      "scope": "runtime",
+      "line": 11
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "dispatcher-mcp/package.json",
+      "name": "zod",
+      "declared": "^3.25.0",
+      "resolved": "3.25.76",
+      "scope": "runtime",
+      "line": 12
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "dispatcher-mcp/package.json",
+      "name": "@types/node",
+      "declared": "^22.0.0",
+      "resolved": "22.20.7",
+      "scope": "dev",
+      "line": 15
+    },
+    {
+      "ecosystem": "npm",
+      "manifest": "dispatcher-mcp/package.json",
+      "name": "typescript",
+      "declared": "^5.8.0",
+      "resolved": "5.9.3",
+      "scope": "dev",
+      "line": 16
+    }
+  ]
+}

@@ -1,0 +1,333 @@
+{
+ "ref": "legacy-frozen-v1",
+ "commit": "3eeb39c",
+ "totals": {
+  "tests": 49,
+  "pass": 49,
+  "fail": 0,
+  "skipped": 0
+ },
+ "suites": [
+  {
+   "name": "backend (JUnit via Maven)",
+   "command": "backend/mvnw -q -B test",
+   "ran": true,
+   "exitCode": 0,
+   "tests": [
+    {
+     "suite": "backend",
+     "id": "Feature2RestDefinitionOfDoneTest#apiErrorsForInvalidUnknownAndInsufficientRequests",
+     "status": "pass",
+     "seconds": 0.016
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2RestDefinitionOfDoneTest#batchEndpointRejectsMalformedAndDuplicateSkuItems",
+     "status": "pass",
+     "seconds": 0.008
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2RestDefinitionOfDoneTest#batchEndpointReturnsAllReservationsAndDoesNotPartiallyMutateOnFailure",
+     "status": "pass",
+     "seconds": 0.017
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2RestDefinitionOfDoneTest#apiCatalogueReservationAndJobListReflectSameInventory",
+     "status": "pass",
+     "seconds": 0.016
+    },
+    {
+     "suite": "backend",
+     "id": "Feature3DispatchDefinitionOfDoneTest#existingBookingErrorsAndSchedulingRulesSurviveDispatchReads",
+     "status": "pass",
+     "seconds": 0.726
+    },
+    {
+     "suite": "backend",
+     "id": "Feature3DispatchDefinitionOfDoneTest#technicianSeedMappingsAndUnknownId",
+     "status": "pass",
+     "seconds": 0.123
+    },
+    {
+     "suite": "backend",
+     "id": "Feature3DispatchDefinitionOfDoneTest#jobSeedMappingsScheduledListAndDetail",
+     "status": "pass",
+     "seconds": 0.121
+    },
+    {
+     "suite": "backend",
+     "id": "Feature3DispatchDefinitionOfDoneTest#technicianJobsAndDispatchReadsAgreeWithoutDuplicates",
+     "status": "pass",
+     "seconds": 0.111
+    },
+    {
+     "suite": "backend",
+     "id": "Feature3DispatchDefinitionOfDoneTest#legacyAndEnrichedBookingsPreserveOptionalSkill",
+     "status": "pass",
+     "seconds": 0.105
+    },
+    {
+     "suite": "backend",
+     "id": "JobControllerTest#invalidTimeRangeReturnsBadRequestWithApiError",
+     "status": "pass",
+     "seconds": 0.028
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#confirmationRequiresCriticSuccess",
+     "status": "pass",
+     "seconds": 0.08
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#invalidUnknownAndUnscheduledRequestsAreRejected",
+     "status": "pass",
+     "seconds": 0.003
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#batchReservesDistinctPartsAtomicallyAndTracksItemLifecycles",
+     "status": "pass",
+     "seconds": 0.003
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#jobNotesAreDataAndCannotBypassRules",
+     "status": "pass",
+     "seconds": 0.003
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#sufficientAndExactStockReserveRequestedQuantity",
+     "status": "pass",
+     "seconds": 0.001
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#batchRejectsDuplicateSkusAndRequestIdsCannotCrossEndpointTypes",
+     "status": "pass",
+     "seconds": 0.002
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#onlyOwnerOrMockDispatcherOrAdminMayRelease",
+     "status": "pass",
+     "seconds": 0.001
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#requestIdsDistinguishRetriesFromNewAndChangedRequests",
+     "status": "pass",
+     "seconds": 0.002
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#reservationServiceDoesNotDependOnSchedulingBuffer",
+     "status": "pass",
+     "seconds": 0.002
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#catalogueAndJobReservationsUseSameStore",
+     "status": "pass",
+     "seconds": 0.002
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#existingBookingOverlapAndFortyFiveMinuteBufferRemainUnchanged",
+     "status": "pass",
+     "seconds": 0.001
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#insufficientAndZeroStockDoNotCreateReservationsOrBackorders",
+     "status": "pass",
+     "seconds": 0.002
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#retriesReturnOriginalAndCurrentStatusAfterReleaseAndExpiry",
+     "status": "pass",
+     "seconds": 0.005
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#expiryBoundaryAndCriticCrossingBoundaryDoNotFinalize",
+     "status": "pass",
+     "seconds": 0.065
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#releaseRestoresStockOnlyOnce",
+     "status": "pass",
+     "seconds": 0.002
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#repeatConfirmationSkipsCriticAndReleasedOrExpiredCannotBeConfirmed",
+     "status": "pass",
+     "seconds": 0.003
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#simultaneousLastUnitRequestsHaveExactlyOneWinner",
+     "status": "pass",
+     "seconds": 0.002
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#fifteenMinuteHoldsExpireBeforeEveryStockOperationAndOnlyOnce",
+     "status": "pass",
+     "seconds": 0.001
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#scheduledJobCanCheckStockReserveAndPassCriticConfirmation",
+     "status": "pass",
+     "seconds": 0.004
+    },
+    {
+     "suite": "backend",
+     "id": "Feature2DefinitionOfDoneTest#laterBatchItemFailureDoesNotPublishAnyBatchChanges",
+     "status": "pass",
+     "seconds": 0.002
+    },
+    {
+     "suite": "backend",
+     "id": "Feature4AvailabilityRegressionTest#excludesOnlyTargetAndComparesBothHalfOpenBufferedIntervals",
+     "status": "pass",
+     "seconds": 0.001
+    },
+    {
+     "suite": "backend",
+     "id": "TechnicianAvailabilityServiceTest#allowsBookingWhenExistingJobsTravelBufferHasExpired",
+     "status": "pass",
+     "seconds": 0.001
+    },
+    {
+     "suite": "backend",
+     "id": "TechnicianAvailabilityServiceTest#rejectsZeroLengthAndBackwardsBookingsWithoutSaving",
+     "status": "pass",
+     "seconds": 0.001
+    },
+    {
+     "suite": "backend",
+     "id": "TechnicianAvailabilityServiceTest#booksAJobForAnAvailableTechnician",
+     "status": "pass",
+     "seconds": 0.001
+    },
+    {
+     "suite": "backend",
+     "id": "TechnicianAvailabilityServiceTest#rejectsBookingThatEndsInsideTravelBufferBeforeExistingJob",
+     "status": "pass",
+     "seconds": 0.001
+    },
+    {
+     "suite": "backend",
+     "id": "TechnicianAvailabilityServiceTest#competingBookingsForTheSameTechnicianCreateOnlyOneJob",
+     "status": "pass",
+     "seconds": 0.006
+    },
+    {
+     "suite": "backend",
+     "id": "TechnicianAvailabilityServiceTest#rejectsABookingAtAnIdenticalStartTimeAsAnExistingJob",
+     "status": "pass",
+     "seconds": 0.001
+    },
+    {
+     "suite": "backend",
+     "id": "TechnicianAvailabilityServiceTest#rejectsBookingWithinTravelBufferAfterExistingJob",
+     "status": "pass",
+     "seconds": 0.001
+    },
+    {
+     "suite": "backend",
+     "id": "TechnicianAvailabilityServiceTest#rejectsBookingWhenJobIntervalsOverlapEvenIfStartTimesDiffer",
+     "status": "pass",
+     "seconds": 0.001
+    },
+    {
+     "suite": "backend",
+     "id": "TechnicianAvailabilityServiceTest#throwsForAnUnknownTechnician",
+     "status": "pass",
+     "seconds": 0
+    }
+   ],
+   "note": ""
+  },
+  {
+   "name": "dispatcher-mcp/test/feature-4.test.mjs",
+   "command": "node --test dispatcher-mcp/test/feature-4.test.mjs",
+   "ran": true,
+   "exitCode": 0,
+   "tests": [
+    {
+     "suite": "dispatcher-mcp/test/feature-4.test.mjs",
+     "id": "DoD 1: actual stdio handshake, exact discovery, schemas and read-only annotations",
+     "status": "pass",
+     "seconds": 0.129333
+    },
+    {
+     "suite": "dispatcher-mcp/test/feature-4.test.mjs",
+     "id": "DoD 2: real job window, named skill mismatch, omitted matches, null and unknown IDs",
+     "status": "pass",
+     "seconds": 0.15564704199999999
+    },
+    {
+     "suite": "dispatcher-mcp/test/feature-4.test.mjs",
+     "id": "DoD 4 and 5: stock and reservation requests preserve data and backend retry/status/errors",
+     "status": "pass",
+     "seconds": 0.155509958
+    },
+    {
+     "suite": "dispatcher-mcp/test/feature-4.test.mjs",
+     "id": "DoD 6: invalid inputs contact no backend; errors and unknown write timeout are actionable",
+     "status": "pass",
+     "seconds": 5.139986791999999
+    },
+    {
+     "suite": "dispatcher-mcp/test/feature-4.test.mjs",
+     "id": "DoD 6: refused loopback connection does not hang the session",
+     "status": "pass",
+     "seconds": 0.2376575
+    },
+    {
+     "suite": "dispatcher-mcp/test/feature-4.test.mjs",
+     "id": "DoD 7: catalogue limit, empty brief, boundaries, ordering, status filtering and UTF-8 limit",
+     "status": "pass",
+     "seconds": 0.153248625
+    },
+    {
+     "suite": "dispatcher-mcp/test/feature-4.test.mjs",
+     "id": "DoD 8: user-selected prompt requires jobId, gives review sequence and causes no writes",
+     "status": "pass",
+     "seconds": 0.104894208
+    },
+    {
+     "suite": "dispatcher-mcp/test/feature-4.test.mjs",
+     "id": "DoD 9: documented clean build, stdio configuration, examples, errors and limitations",
+     "status": "pass",
+     "seconds": 0.000353833
+    }
+   ],
+   "note": ""
+  },
+  {
+   "name": "frontend/test/feature-2-screen.test.cjs",
+   "command": "node --test frontend/test/feature-2-screen.test.cjs",
+   "ran": true,
+   "exitCode": 0,
+   "tests": [
+    {
+     "suite": "frontend/test/feature-2-screen.test.cjs",
+     "id": "screen delegates stock, reserve, confirm and release; displays unavailable and critic failure",
+     "status": "pass",
+     "seconds": 0.06255208300000001
+    }
+   ],
+   "note": ""
+  }
+ ]
+}
