@@ -1,0 +1,574 @@
+{
+ "filesWithTests": 26,
+ "files": 35,
+ "rows": [
+  {
+   "type": "com.serviceforge.controller.JobController",
+   "file": "backend/src/main/java/com/serviceforge/controller/JobController.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/controller/JobControllerTest.java"
+   ],
+   "methods": 4,
+   "coveredMethods": 0,
+   "uncovered": [
+    "com.serviceforge.controller.JobController#getScheduledJobs/0",
+    "com.serviceforge.controller.JobController#getJob/1",
+    "com.serviceforge.controller.JobController#availability/2",
+    "com.serviceforge.controller.JobController#bookJob/1"
+   ]
+  },
+  {
+   "type": "com.serviceforge.controller.ReservationController",
+   "file": "backend/src/main/java/com/serviceforge/controller/ReservationController.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/controller/Feature2RestDefinitionOfDoneTest.java"
+   ],
+   "methods": 11,
+   "coveredMethods": 0,
+   "uncovered": [
+    "com.serviceforge.controller.ReservationController#catalogue/0",
+    "com.serviceforge.controller.ReservationController#availability/1",
+    "com.serviceforge.controller.ReservationController#reservations/1",
+    "com.serviceforge.controller.ReservationController#reserve/1",
+    "com.serviceforge.controller.ReservationController#reserveBatch/1",
+    "com.serviceforge.controller.ReservationController#confirm/1",
+    "com.serviceforge.controller.ReservationController#release/2",
+    "com.serviceforge.controller.ReservationController#text/3",
+    "com.serviceforge.controller.ReservationController#invalid/0",
+    "com.serviceforge.controller.ReservationController#reservationError/1",
+    "com.serviceforge.controller.ReservationController#invalidInput/1"
+   ]
+  },
+  {
+   "type": "com.serviceforge.controller.TechnicianController",
+   "file": "backend/src/main/java/com/serviceforge/controller/TechnicianController.java",
+   "tests": [],
+   "methods": 3,
+   "coveredMethods": 0,
+   "uncovered": [
+    "com.serviceforge.controller.TechnicianController#getAllTechnicians/0",
+    "com.serviceforge.controller.TechnicianController#getTechnician/1",
+    "com.serviceforge.controller.TechnicianController#getJobsForTechnician/1"
+   ]
+  },
+  {
+   "type": "com.serviceforge.data.MockDataStore",
+   "file": "backend/src/main/java/com/serviceforge/data/MockDataStore.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/controller/Feature2RestDefinitionOfDoneTest.java",
+    "backend/src/test/java/com/serviceforge/controller/Feature3DispatchDefinitionOfDoneTest.java",
+    "backend/src/test/java/com/serviceforge/controller/JobControllerTest.java",
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java",
+    "backend/src/test/java/com/serviceforge/service/Feature4AvailabilityRegressionTest.java",
+    "backend/src/test/java/com/serviceforge/service/TechnicianAvailabilityServiceTest.java"
+   ],
+   "methods": 9,
+   "coveredMethods": 6,
+   "uncovered": [
+    "com.serviceforge.data.MockDataStore#getAllTechnicians/0",
+    "com.serviceforge.data.MockDataStore#findTechnician/1",
+    "com.serviceforge.data.MockDataStore#nextJobId/0"
+   ]
+  },
+  {
+   "type": "com.serviceforge.data.MockDataStore.BatchRequestResult",
+   "file": "backend/src/main/java/com/serviceforge/data/MockDataStore.java",
+   "tests": [],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.data.MockDataStore.InventoryState",
+   "file": "backend/src/main/java/com/serviceforge/data/MockDataStore.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.data.MockDataStore.RequestResult",
+   "file": "backend/src/main/java/com/serviceforge/data/MockDataStore.java",
+   "tests": [],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.dto.ApiError",
+   "file": "backend/src/main/java/com/serviceforge/dto/ApiError.java",
+   "tests": [],
+   "methods": 1,
+   "coveredMethods": 0,
+   "uncovered": [
+    "com.serviceforge.dto.ApiError#getMessage/0"
+   ]
+  },
+  {
+   "type": "com.serviceforge.dto.BatchReservationResult",
+   "file": "backend/src/main/java/com/serviceforge/dto/BatchReservationResult.java",
+   "tests": [],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.dto.BookJobRequest",
+   "file": "backend/src/main/java/com/serviceforge/dto/BookJobRequest.java",
+   "tests": [],
+   "methods": 10,
+   "coveredMethods": 0,
+   "uncovered": [
+    "com.serviceforge.dto.BookJobRequest#getTechnicianId/0",
+    "com.serviceforge.dto.BookJobRequest#setTechnicianId/1",
+    "com.serviceforge.dto.BookJobRequest#getCustomerName/0",
+    "com.serviceforge.dto.BookJobRequest#setCustomerName/1",
+    "com.serviceforge.dto.BookJobRequest#getStartTime/0",
+    "com.serviceforge.dto.BookJobRequest#setStartTime/1",
+    "com.serviceforge.dto.BookJobRequest#getEndTime/0",
+    "com.serviceforge.dto.BookJobRequest#setEndTime/1",
+    "com.serviceforge.dto.BookJobRequest#getRequiredSkill/0",
+    "com.serviceforge.dto.BookJobRequest#setRequiredSkill/1"
+   ]
+  },
+  {
+   "type": "com.serviceforge.dto.JobAvailability",
+   "file": "backend/src/main/java/com/serviceforge/dto/JobAvailability.java",
+   "tests": [],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.dto.JobAvailability.Conflict",
+   "file": "backend/src/main/java/com/serviceforge/dto/JobAvailability.java",
+   "tests": [],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.dto.ReservationResult",
+   "file": "backend/src/main/java/com/serviceforge/dto/ReservationResult.java",
+   "tests": [],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.dto.ReservePartItem",
+   "file": "backend/src/main/java/com/serviceforge/dto/ReservePartItem.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.dto.ReservePartRequest",
+   "file": "backend/src/main/java/com/serviceforge/dto/ReservePartRequest.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.dto.ReservePartsRequest",
+   "file": "backend/src/main/java/com/serviceforge/dto/ReservePartsRequest.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.model.Job",
+   "file": "backend/src/main/java/com/serviceforge/model/Job.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/Feature4AvailabilityRegressionTest.java",
+    "backend/src/test/java/com/serviceforge/service/TechnicianAvailabilityServiceTest.java",
+    "dispatcher-mcp/test/feature-4.test.mjs"
+   ],
+   "methods": 8,
+   "coveredMethods": 2,
+   "uncovered": [
+    "com.serviceforge.model.Job#getId/0",
+    "com.serviceforge.model.Job#getStartTime/0",
+    "com.serviceforge.model.Job#getEndTime/0",
+    "com.serviceforge.model.Job#getStatus/0",
+    "com.serviceforge.model.Job#setStatus/1",
+    "com.serviceforge.model.Job#getRequiredSkill/0"
+   ]
+  },
+  {
+   "type": "com.serviceforge.model.JobStatus",
+   "file": "backend/src/main/java/com/serviceforge/model/JobStatus.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/controller/Feature3DispatchDefinitionOfDoneTest.java",
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java",
+    "backend/src/test/java/com/serviceforge/service/Feature4AvailabilityRegressionTest.java"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.model.Part",
+   "file": "backend/src/main/java/com/serviceforge/model/Part.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java",
+    "dispatcher-mcp/test/feature-4.test.mjs",
+    "frontend/test/feature-2-screen.test.cjs"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.model.Reservation",
+   "file": "backend/src/main/java/com/serviceforge/model/Reservation.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java",
+    "frontend/test/feature-2-screen.test.cjs"
+   ],
+   "methods": 1,
+   "coveredMethods": 0,
+   "uncovered": [
+    "com.serviceforge.model.Reservation#withStatus/1"
+   ]
+  },
+  {
+   "type": "com.serviceforge.model.ReservationStatus",
+   "file": "backend/src/main/java/com/serviceforge/model/ReservationStatus.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.model.Technician",
+   "file": "backend/src/main/java/com/serviceforge/model/Technician.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/TechnicianAvailabilityServiceTest.java",
+    "dispatcher-mcp/test/feature-4.test.mjs"
+   ],
+   "methods": 6,
+   "coveredMethods": 0,
+   "uncovered": [
+    "com.serviceforge.model.Technician#getId/0",
+    "com.serviceforge.model.Technician#getName/0",
+    "com.serviceforge.model.Technician#setName/1",
+    "com.serviceforge.model.Technician#getRegion/0",
+    "com.serviceforge.model.Technician#setRegion/1",
+    "com.serviceforge.model.Technician#getSkills/0"
+   ]
+  },
+  {
+   "type": "com.serviceforge.service.InvalidBookingException",
+   "file": "backend/src/main/java/com/serviceforge/service/InvalidBookingException.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/TechnicianAvailabilityServiceTest.java"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.service.ReservationCritic",
+   "file": "backend/src/main/java/com/serviceforge/service/ReservationCritic.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/controller/Feature2RestDefinitionOfDoneTest.java",
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java"
+   ],
+   "methods": 1,
+   "coveredMethods": 1,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.service.ReservationException",
+   "file": "backend/src/main/java/com/serviceforge/service/ReservationException.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java"
+   ],
+   "methods": 1,
+   "coveredMethods": 1,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.service.ReservationService",
+   "file": "backend/src/main/java/com/serviceforge/service/ReservationService.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/controller/Feature2RestDefinitionOfDoneTest.java",
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java",
+    "frontend/test/feature-2-screen.test.cjs"
+   ],
+   "methods": 18,
+   "coveredMethods": 7,
+   "uncovered": [
+    "com.serviceforge.service.ReservationService#expireDue/1",
+    "com.serviceforge.service.ReservationService#publishRelease/2",
+    "com.serviceforge.service.ReservationService#validateBatch/1",
+    "com.serviceforge.service.ReservationService#batchResult/2",
+    "com.serviceforge.service.ReservationService#findJob/1",
+    "com.serviceforge.service.ReservationService#findPart/2",
+    "com.serviceforge.service.ReservationService#findReservation/2",
+    "com.serviceforge.service.ReservationService#requireText/2",
+    "com.serviceforge.service.ReservationService#requireId/1",
+    "com.serviceforge.service.ReservationService#bad/1",
+    "com.serviceforge.service.ReservationService#conflict/1"
+   ]
+  },
+  {
+   "type": "com.serviceforge.service.ReservationService.BatchReserveOutcome",
+   "file": "backend/src/main/java/com/serviceforge/service/ReservationService.java",
+   "tests": [],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.service.ReservationService.ReserveOutcome",
+   "file": "backend/src/main/java/com/serviceforge/service/ReservationService.java",
+   "tests": [],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "com.serviceforge.service.TechnicianAvailabilityService",
+   "file": "backend/src/main/java/com/serviceforge/service/TechnicianAvailabilityService.java",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/controller/Feature3DispatchDefinitionOfDoneTest.java",
+    "backend/src/test/java/com/serviceforge/controller/JobControllerTest.java",
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java",
+    "backend/src/test/java/com/serviceforge/service/Feature4AvailabilityRegressionTest.java",
+    "backend/src/test/java/com/serviceforge/service/TechnicianAvailabilityServiceTest.java"
+   ],
+   "methods": 9,
+   "coveredMethods": 4,
+   "uncovered": [
+    "com.serviceforge.service.TechnicianAvailabilityService#getAllTechnicians/0",
+    "com.serviceforge.service.TechnicianAvailabilityService#findTechnician/1",
+    "com.serviceforge.service.TechnicianAvailabilityService#getScheduledJobs/0",
+    "com.serviceforge.service.TechnicianAvailabilityService#findJob/1",
+    "com.serviceforge.service.TechnicianAvailabilityService#conflicts/3"
+   ]
+  },
+  {
+   "type": "com.serviceforge.ServiceForgeApplication",
+   "file": "backend/src/main/java/com/serviceforge/ServiceForgeApplication.java",
+   "tests": [],
+   "methods": 2,
+   "coveredMethods": 0,
+   "uncovered": [
+    "com.serviceforge.ServiceForgeApplication#main/1",
+    "com.serviceforge.ServiceForgeApplication#corsConfigurer/0"
+   ]
+  },
+  {
+   "type": "dispatcher-mcp/src/backend.ts::Backend",
+   "file": "dispatcher-mcp/src/backend.ts",
+   "tests": [
+    "dispatcher-mcp/test/feature-4.test.mjs"
+   ],
+   "methods": 1,
+   "coveredMethods": 0,
+   "uncovered": [
+    "dispatcher-mcp/src/backend.ts::Backend#request/3"
+   ]
+  },
+  {
+   "type": "dispatcher-mcp/src/backend.ts::BackendError",
+   "file": "dispatcher-mcp/src/backend.ts",
+   "tests": [
+    "dispatcher-mcp/test/feature-4.test.mjs"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "dispatcher-mcp/src/index.ts::BriefJob",
+   "file": "dispatcher-mcp/src/index.ts",
+   "tests": [
+    "dispatcher-mcp/test/feature-4.test.mjs"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "frontend/src/app/app.component.ts::AppComponent",
+   "file": "frontend/src/app/app.component.ts",
+   "tests": [
+    "frontend/test/feature-2-screen.test.cjs"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "frontend/src/app/app.module.ts::AppModule",
+   "file": "frontend/src/app/app.module.ts",
+   "tests": [
+    "frontend/test/feature-2-screen.test.cjs"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "frontend/src/app/models/job.model.ts::BookJobRequest",
+   "file": "frontend/src/app/models/job.model.ts",
+   "tests": [],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "frontend/src/app/models/job.model.ts::Job",
+   "file": "frontend/src/app/models/job.model.ts",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/Feature4AvailabilityRegressionTest.java",
+    "backend/src/test/java/com/serviceforge/service/TechnicianAvailabilityServiceTest.java",
+    "dispatcher-mcp/test/feature-4.test.mjs"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "frontend/src/app/models/job.model.ts::JobStatus",
+   "file": "frontend/src/app/models/job.model.ts",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/controller/Feature3DispatchDefinitionOfDoneTest.java",
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java",
+    "backend/src/test/java/com/serviceforge/service/Feature4AvailabilityRegressionTest.java"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "frontend/src/app/models/reservation.model.ts::Part",
+   "file": "frontend/src/app/models/reservation.model.ts",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java",
+    "dispatcher-mcp/test/feature-4.test.mjs",
+    "frontend/test/feature-2-screen.test.cjs"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "frontend/src/app/models/reservation.model.ts::Reservation",
+   "file": "frontend/src/app/models/reservation.model.ts",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java",
+    "frontend/test/feature-2-screen.test.cjs"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "frontend/src/app/models/reservation.model.ts::ReservationResult",
+   "file": "frontend/src/app/models/reservation.model.ts",
+   "tests": [],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "frontend/src/app/models/reservation.model.ts::ReservationStatus",
+   "file": "frontend/src/app/models/reservation.model.ts",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "frontend/src/app/models/reservation.model.ts::ReservePartRequest",
+   "file": "frontend/src/app/models/reservation.model.ts",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "frontend/src/app/models/technician.model.ts::Technician",
+   "file": "frontend/src/app/models/technician.model.ts",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/service/TechnicianAvailabilityServiceTest.java",
+    "dispatcher-mcp/test/feature-4.test.mjs"
+   ],
+   "methods": 0,
+   "coveredMethods": 0,
+   "uncovered": []
+  },
+  {
+   "type": "frontend/src/app/parts-reservation/parts-reservation.component.ts::PartsReservationComponent",
+   "file": "frontend/src/app/parts-reservation/parts-reservation.component.ts",
+   "tests": [
+    "frontend/test/feature-2-screen.test.cjs"
+   ],
+   "methods": 8,
+   "coveredMethods": 5,
+   "uncovered": [
+    "frontend/src/app/parts-reservation/parts-reservation.component.ts::PartsReservationComponent#loadReservations/1",
+    "frontend/src/app/parts-reservation/parts-reservation.component.ts::PartsReservationComponent#actionComplete/1",
+    "frontend/src/app/parts-reservation/parts-reservation.component.ts::PartsReservationComponent#showError/1"
+   ]
+  },
+  {
+   "type": "frontend/src/app/services/reservation.service.ts::ReservationService",
+   "file": "frontend/src/app/services/reservation.service.ts",
+   "tests": [
+    "backend/src/test/java/com/serviceforge/controller/Feature2RestDefinitionOfDoneTest.java",
+    "backend/src/test/java/com/serviceforge/service/Feature2DefinitionOfDoneTest.java",
+    "frontend/test/feature-2-screen.test.cjs"
+   ],
+   "methods": 5,
+   "coveredMethods": 5,
+   "uncovered": []
+  },
+  {
+   "type": "frontend/src/app/services/technician.service.ts::TechnicianService",
+   "file": "frontend/src/app/services/technician.service.ts",
+   "tests": [],
+   "methods": 3,
+   "coveredMethods": 0,
+   "uncovered": [
+    "frontend/src/app/services/technician.service.ts::TechnicianService#getTechnicians/0",
+    "frontend/src/app/services/technician.service.ts::TechnicianService#getJobsForTechnician/1",
+    "frontend/src/app/services/technician.service.ts::TechnicianService#bookJob/1"
+   ]
+  },
+  {
+   "type": "frontend/src/app/technician-calendar/technician-calendar.component.ts::TechnicianCalendarComponent",
+   "file": "frontend/src/app/technician-calendar/technician-calendar.component.ts",
+   "tests": [],
+   "methods": 4,
+   "coveredMethods": 0,
+   "uncovered": [
+    "frontend/src/app/technician-calendar/technician-calendar.component.ts::TechnicianCalendarComponent#ngOnInit/0",
+    "frontend/src/app/technician-calendar/technician-calendar.component.ts::TechnicianCalendarComponent#selectTechnician/1",
+    "frontend/src/app/technician-calendar/technician-calendar.component.ts::TechnicianCalendarComponent#loadJobs/0",
+    "frontend/src/app/technician-calendar/technician-calendar.component.ts::TechnicianCalendarComponent#bookJob/0"
+   ]
+  }
+ ]
+}

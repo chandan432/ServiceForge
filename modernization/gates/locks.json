@@ -1,0 +1,17 @@
+{
+  "modernization/scan/nfr-baseline.md": {
+    "sha256": "dbca7e0e6ef579d449317f44fc6ced73da6b4f457c6afbea47b270c702636d67",
+    "lockedAt": "2026-12-10T06:46:23.165Z",
+    "lockedBy": "runner"
+  },
+  "modernization/scan/compliance-map.md": {
+    "sha256": "d811153b3141242c3b349d84ec3c4ea8ba7536ee4137f74e36f0b8badba8150b",
+    "lockedAt": "2026-12-10T06:46:23.165Z",
+    "lockedBy": "runner"
+  },
+  "modernization/document/test-baseline/regression-baseline.md": {
+    "sha256": "ea29c9564de0ecda84323dc5794c2438620c4312c37996c2532bd704513320c9",
+    "lockedAt": "2026-12-10T06:46:23.165Z",
+    "lockedBy": "runner"
+  }
+}
