@@ -178,7 +178,8 @@ export function makeReStages(implementations, helpers) {
       const history = [];
       const scores = [];
       let revision = "";
-      let call = 0;
+      // Resumes keep earlier transcripts: continue numbering after the attempts already on disk.
+      let call = existsSync(stageDir) ? readdirSync(stageDir).filter(name => /^attempt-\d+-prompt\.md$/.test(name)).length : 0;
       const saveHistory = () => writeFileSync(join(stageDir, "history.json"), JSON.stringify(history, null, 2) + "\n");
       const guard = () => {
         if (limits.maxTokens && usage.total > limits.maxTokens) throw new StageError("limit", `${stageId}: token limit ${limits.maxTokens} exceeded across the loop (${usage.total})`, { usage });
@@ -187,13 +188,25 @@ export function makeReStages(implementations, helpers) {
       const agentStage = (base, prompt, extra = {}) => ({ type: "agent", cwd: stage.cwd ?? "workdir", ...base, prompt, ...extra });
 
       for (let round = 1; round <= rounds; round += 1) {
+        // Resume at the first incomplete step: documents that already pass every mechanical check go straight to the validator.
+        let reused = null;
+        if (round === 1 && stage.reuseExisting !== false) {
+          const existing = await checkArtifacts({ stage, cwd, context, stageDir });
+          if (existing.ok && existing.files.length && !(await helpers.outsideScope(cwd, stage.scope ?? ["modernization/"])).length) {
+            reused = existing;
+            history.push({ round, reusedExistingArtifacts: true });
+            helpers.status(cwd, stage, { step: stageId, iteration: round, event: "produced" });
+          }
+        }
         const prompt = fill(stage.producer.prompt, context) + (revision ? `\n\nREVISION MODE (round ${round}). The previous round did not pass the gate.\n${revision}` : "");
-        let produced;
-        try { produced = await implementations.agent({ stage: agentStage(stage.producer, prompt), stageId, stageDir, attempt: ++call, limits: { ...limits, ...stage.producer.limits }, context, feedback: "" }); }
-        catch (error) { if (error.details?.usage) add(usage, error.details.usage); throw Object.assign(error, { details: { ...error.details, usage } }); }
-        add(usage, produced.usage); guard();
+        if (!reused) {
+          let produced;
+          try { produced = await implementations.agent({ stage: agentStage(stage.producer, prompt), stageId, stageDir, attempt: ++call, limits: { ...limits, ...stage.producer.limits }, context, feedback: "" }); }
+          catch (error) { if (error.details?.usage) add(usage, error.details.usage); throw Object.assign(error, { details: { ...error.details, usage } }); }
+          add(usage, produced.usage); guard();
+        }
 
-        const mechanical = await checkArtifacts({ stage, cwd, context, stageDir });
+        const mechanical = reused ?? await checkArtifacts({ stage, cwd, context, stageDir });
         const scope = await helpers.outsideScope(cwd, stage.scope ?? ["modernization/"]);
         if (scope.length) mechanical.errors.push(`files changed outside this stage's scope: ${scope.join(", ")} - revert them`);
         if (!mechanical.ok || scope.length) {

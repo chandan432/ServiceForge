@@ -241,3 +241,16 @@ test("supporting documents (extras) need to exist and cite correctly but have no
     error => error.kind === "gate" && /same mechanical failure repeated in rounds 1 and 2/.test(error.message));
   assert.deepEqual(JSON.parse(readFileSync(join(dir, "fake-state.json"), "utf8")), { prod: 2, val: 0 }, "stopped after two producer rounds, not five, and no validator ran");
 });
+
+test("resume at the first incomplete step: artifacts that already pass the mechanical checks go straight to the validator, and earlier attempt transcripts are kept", async t => {
+  const dir = workspace(t);
+  write(join(dir, "modernization/x/doc.md"), "# Doc\n## Scope\nstuff\n## Findings\nmore\n");
+  write(join(dir, "run-stage/attempt-1-prompt.md"), "an earlier attempt\n");
+  standIn(dir, [verdict(dims(97))]);
+  const stageDir = join(dir, "run-stage");
+  const result = await implementations["scored-loop"]({ stage: loopStage(), stageId: "analyse", stageDir, limits: { maxTokens: 1e6, maxCostUsd: 5 }, context: { repoRoot: dir, runDir: dir, workdir: dir, agentBin: join(dir, "fake-agent.mjs"), agentHost: "claude", runId: "r1" } });
+  assert.match(result.summary, /approved in round 1\/4 at 97\/100/);
+  assert.equal(result.outputs.history[0].reusedExistingArtifacts, true);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "fake-state.json"), "utf8")), { prod: 0, val: 1 }, "the producer never ran");
+  assert.ok(existsSync(join(stageDir, "attempt-1-prompt.md")) && existsSync(join(stageDir, "attempt-2-prompt.md")), "the validator's transcript did not overwrite attempt 1");
+});

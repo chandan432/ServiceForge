@@ -661,7 +661,7 @@
         ],
         "limits": {
           "maxModelCalls": 120,
-          "timeoutSec": 900,
+          "timeoutSec": 1500,
           "maxCostUsd": 3
         },
         "prompt": "Run {runId}. Inputs are E1's approved package under modernization/ (scan, analyse, specify, document, gates) and the human inputs in modernization/target/inputs/. Nothing is re-derived and nothing is invented: every claim is a Confirmed fact (cited to an E1 document or to path:L in backend/, frontend/ or dispatcher-mcp/), a Target intention, or an ASSUMPTION. You have no shell: the runner has already run the deterministic tools (modernization/target/module-scores-raw.md and .json), so read their output; the runner runs the citation, headings and coverage checks after you finish and sends you back if one fails. Read modernization/README.md and the skills named below by path first and follow them exactly. Write only under modernization/target/ (never under inputs/). Never write the word APPROVED as a status. You are the architecture-agent for Step 1 (Architect). Skills: e2-target-architecture, e2-adr-writing and re-evidence-discipline. Guidelines: if modernization/target/inputs/enterprise-guidelines.md exists treat it as binding; otherwise apply the five generic guardrails and tag every one as an ASSUMPTION. User preferences: modernization/target/inputs/user-preferences.md. Write modernization/target/target-architecture.md (nine sections), c4-target-state.md, adr-log.md, guardrails.md and user-preferences.md (a restated copy of the inputs with the conflicts you surfaced). Every NFR-nn and PII-nn id from modernization/scan must appear."
